@@ -38,7 +38,7 @@ Built and tested against Keycloak **26.8.2**.
 
 ## Install
 
-1. Copy `keycloak-aws-ses-email-sender-<version>.jar` into Keycloak's `providers/` directory.
+1. Download `keycloak-aws-ses-email-sender-<version>.jar` from the [latest release](https://github.com/lorexoff/keycloak-aws-ses-email-sender/releases/latest) and copy it into Keycloak's `providers/` directory.
 2. Select the provider and build the server:
 
    ```bash

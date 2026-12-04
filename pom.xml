@@ -20,7 +20,7 @@
 
     <groupId>io.github.lorexoff</groupId>
     <artifactId>keycloak-aws-ses-email-sender</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
 
     <name>Keycloak Amazon SES email sender</name>
