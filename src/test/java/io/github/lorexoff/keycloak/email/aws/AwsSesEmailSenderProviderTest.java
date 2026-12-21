@@ -327,17 +327,17 @@ class AwsSesEmailSenderProviderTest {
         assertThat(transport.requestCount(), is(0));
     }
 
-    /** And it is converted like every other address, rather than sent to SES with a non-ASCII domain. */
+    /** And an internationalised domain is refused like in every other address, before anything is sent. */
     @Test
-    void punycodesTheEnvelopeFromDomain() throws Exception {
-        transport.respondWith(200, ACCEPTED);
+    void refusesAnInternationalisedEnvelopeFromDomain() {
         Map<String, String> config = realmWithSender();
-        config.put("envelopeFrom", "bounces@società.it");
+        config.put("envelopeFrom", "bounces@straße.de");
 
-        provider.send(config, "user@example.com", "Your account", "Testo", null);
+        EmailException failure = assertThrows(EmailException.class,
+                () -> provider.send(config, "user@example.com", "Your account", "Testo", null));
 
-        assertThat(payloadOf(transport.lastRequest()).get("FeedbackForwardingEmailAddress").asText(),
-                is("bounces@xn--societ-nta.it"));
+        assertThat(failure.getMessage(), containsString("internationalised (non 7-bit ASCII) envelope-from domains"));
+        assertThat(transport.requestCount(), is(0));
     }
 
     /**

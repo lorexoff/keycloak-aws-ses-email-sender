@@ -34,7 +34,7 @@ already ships.
 
 ## Compatibility
 
-Built and tested against Keycloak **26.8.2**.
+Built and tested against Keycloak **26.8.3**. Use 1.0.1 or later: 1.0.0 is affected by CVE-2026-133227 (see below).
 
 ## Install
 
@@ -60,9 +60,13 @@ Built and tested against Keycloak **26.8.2**.
    credentials are ignored, since no SMTP connection is made. The realm's connection and read timeouts,
    when set, take precedence over the options below.
 
-An internationalised domain is converted to its ASCII form, as the SMTP sender does. A non-ASCII local
-part needs the SMTPUTF8 extension, which Amazon SES does not implement, and is rejected before the
-message is sent.
+Amazon SES only accepts ASCII addresses, so a non-ASCII address is rejected before the message is sent.
+A non-ASCII local part would need the SMTPUTF8 extension, which SES does not implement. An
+internationalised domain is not converted to punycode either. Since 26.8.3 Keycloak's own SMTP sender
+refuses it by default too, because Java's conversion maps some domains onto different ones (`straße.de`
+becomes `strasse.de`), which could deliver a password reset to someone else's domain (CVE-2026-133227). Configure
+such an address with the ASCII-compatible form of its domain (`xn--...`) instead; version 1.0.0 of this
+extension still converted it, so upgrade from 1.0.0.
 
 ## Options
 
@@ -113,7 +117,7 @@ mvn verify
 ```
 
 `mvn test` runs the unit tests. `mvn verify` also runs the integration test, which starts a real
-Keycloak 26.8.2 distribution with this provider deployed (Keycloak test framework) and checks the
+Keycloak 26.8.3 distribution with this provider deployed (Keycloak test framework) and checks the
 signed request that reaches a stub of the SES API. It needs network access to Maven Central to download
 the distribution, and JDK 21; no AWS account is involved.
 

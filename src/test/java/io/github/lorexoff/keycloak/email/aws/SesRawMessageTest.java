@@ -359,26 +359,39 @@ class SesRawMessageTest {
     }
 
     /**
-     * An internationalised DOMAIN is punycoded rather than refused, which is what Keycloak's SMTP
-     * sender does: refusing it would make the switch to SES a visible regression for any realm
-     * whose users have an IDN address.
+     * An internationalised DOMAIN is refused, not punycoded: java.net.IDN implements IDNA2003, which
+     * turns straße.de into strasse.de, a different domain, so a converted recipient could receive
+     * someone else's password reset (CVE-2026-133227, fixed the same way in Keycloak 26.8.3).
      */
     @Test
-    void punycodesAnInternationalisedRecipientDomain() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, "utente@società.it", "Reset your password",
+    void refusesAnInternationalisedRecipientDomainInsteadOfMappingItToAnotherDomain() {
+        EmailException failure = assertThrows(EmailException.class,
+                () -> SesRawMessage.compose(config, "utente@straße.de", "Reset your password", ASCII_BODY, null));
+
+        assertThat(failure.getMessage(),
+                is("Amazon SES does not support internationalised (non 7-bit ASCII) recipient domains,"
+                        + " but 'utente@straße.de' has one. Configure the address with the ASCII-compatible"
+                        + " form of its domain (xn--...)"));
+    }
+
+    @Test
+    void refusesAnInternationalisedSenderDomain() {
+        config.put("from", "noreply@münchen.example");
+
+        assertThat(composeFailure().getMessage(),
+                is("Amazon SES does not support internationalised (non 7-bit ASCII) sender domains,"
+                        + " but 'noreply@münchen.example' has one. Configure the address with the"
+                        + " ASCII-compatible form of its domain (xn--...)"));
+    }
+
+    /** The ASCII-compatible form of an internationalised domain is what an administrator configures instead. */
+    @Test
+    void sendsToTheAsciiCompatibleFormOfAnInternationalisedDomainUnchanged() throws Exception {
+        SesRawMessage message = SesRawMessage.compose(config, "utente@xn--societ-nta.it", "Reset your password",
                 ASCII_BODY, null);
 
         assertThat(message.recipient(), is("utente@xn--societ-nta.it"));
         assertThat(parse(message.mime()).getHeader("To", null), is("utente@xn--societ-nta.it"));
-    }
-
-    @Test
-    void punycodesAnInternationalisedSenderDomain() throws Exception {
-        config.put("from", "noreply@münchen.example");
-
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
-
-        assertThat(message.fromHeaderValue(), containsString("noreply@xn--mnchen-3ya.example"));
     }
 
     /**
@@ -392,7 +405,7 @@ class SesRawMessageTest {
 
         assertThat(composeFailure().getMessage(),
                 is("Amazon SES does not support internationalised (non 7-bit ASCII) sender addresses,"
-                        + " but 'nöreply@aldotime.it' has a local part or a domain that cannot be expressed in ASCII"));
+                        + " but 'nöreply@aldotime.it' has a local part that cannot be expressed in ASCII"));
     }
 
     @Test
@@ -402,7 +415,7 @@ class SesRawMessageTest {
 
         assertThat(failure.getMessage(),
                 is("Amazon SES does not support internationalised (non 7-bit ASCII) recipient addresses,"
-                        + " but 'ütente@example.com' has a local part or a domain that cannot be expressed in ASCII"));
+                        + " but 'ütente@example.com' has a local part that cannot be expressed in ASCII"));
     }
 
     /**

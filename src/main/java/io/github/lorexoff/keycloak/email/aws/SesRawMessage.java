@@ -20,7 +20,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
-import java.net.IDN;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Map;
@@ -176,12 +175,15 @@ final class SesRawMessage {
     /**
      * Validates an address and returns the form that can actually be sent.
      * <p>
-     * An internationalised domain is converted to its ASCII (punycode) equivalent, which is what
-     * Keycloak's own SMTP sender does — {@code utente@società.it} is delivered as
-     * {@code utente@xn--societ-nta.it} rather than rejected. A non-ASCII <em>local</em> part cannot be
-     * rescued that way: it needs the SMTPUTF8 extension, which Amazon SES does not implement ("the
-     * email address string must be 7-bit ASCII"), so it is refused here with a message that says why
-     * instead of coming back later as an opaque {@code MessageRejected}.
+     * Amazon SES only takes 7-bit ASCII addresses ("the email address string must be 7-bit ASCII"), and
+     * it does not implement SMTPUTF8, so a non-ASCII address is refused here with a message that says
+     * why, instead of coming back later as an opaque {@code MessageRejected}.
+     * <p>
+     * An internationalised domain is refused rather than converted to punycode. {@link java.net.IDN}
+     * implements IDNA2003, which maps some domains onto different ones ({@code straße.de} becomes
+     * {@code strasse.de}), so a converted address could deliver a password reset to someone else's
+     * domain (CVE-2026-133227, fixed the same way in Keycloak 26.8.3). An administrator who needs such
+     * a domain configures its ASCII-compatible form ({@code xn--…}), which is accepted as it is.
      */
     static String requireSendableAddress(String address, String role) throws EmailException {
         if (address == null || address.isBlank()) {
@@ -190,28 +192,21 @@ final class SesRawMessage {
         if (!EmailValidationUtil.isValidEmail(address)) {
             throw new EmailException("Invalid " + role + " address '" + forMessage(address) + "'");
         }
-        String asciiAddress = toAsciiDomain(address);
-        if (asciiAddress == null || !StandardCharsets.US_ASCII.newEncoder().canEncode(asciiAddress)) {
+        String domain = address.substring(address.lastIndexOf('@') + 1);
+        if (!isAscii(domain)) {
             throw new EmailException("Amazon SES does not support internationalised (non 7-bit ASCII) "
-                    + role + " addresses, but '" + forMessage(address) + "' has a local part or a domain"
+                    + role + " domains, but '" + forMessage(address) + "' has one. Configure the address"
+                    + " with the ASCII-compatible form of its domain (xn--...)");
+        }
+        if (!isAscii(address)) {
+            throw new EmailException("Amazon SES does not support internationalised (non 7-bit ASCII) "
+                    + role + " addresses, but '" + forMessage(address) + "' has a local part"
                     + " that cannot be expressed in ASCII");
         }
-        return asciiAddress;
+        return address;
     }
 
-    /**
-     * Punycodes the domain part, leaving the local part alone. Returns {@code null} when the domain
-     * cannot be converted, which {@link IDN#toASCII} signals by throwing.
-     */
-    private static String toAsciiDomain(String address) {
-        int at = address.lastIndexOf('@');
-        if (at < 0) {
-            return address;
-        }
-        try {
-            return address.substring(0, at + 1) + IDN.toASCII(address.substring(at + 1));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+    private static boolean isAscii(String value) {
+        return StandardCharsets.US_ASCII.newEncoder().canEncode(value);
     }
 }
