@@ -19,21 +19,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- A `resend` email sender (`keycloak-email-sender-resend-<version>.jar`) that sends realm email through the Resend
-  API.
-- A `sendgrid` email sender that sends realm email through the SendGrid v3 Mail Send API, for the global and EU regions.
-- A Mailgun sender, `keycloak-email-sender-mailgun` (provider id `mailgun`), which sends the raw message through the
-  `messages.mime` API with tracking switched off.
-- Postmark email sender, provider id `postmark`: see [docs/providers/postmark.md](docs/providers/postmark.md).
-- `google-workspace` email sender: the Gmail API, as a Google Workspace user, without a stored secret on GKE.
-- A `microsoft-365` email sender (`keycloak-email-sender-microsoft-365-<version>.jar`) that sends realm email from an
-  Exchange Online mailbox through Microsoft Graph, with workload identity federation or a client secret.
+- `resend` ([Resend](docs/providers/resend.md)): sends through the Resend send email API, with an API key.
+- `sendgrid` ([SendGrid](docs/providers/sendgrid.md)): sends through the v3 Mail Send API, global or EU, with an API key.
+- `mailgun` ([Mailgun](docs/providers/mailgun.md)): sends the raw message through the `messages.mime` API, US, EU or AU,
+  with an API key.
+- `postmark` ([Postmark](docs/providers/postmark.md)): sends through the Email API, with a server token.
+- `google-workspace` ([Google Workspace](docs/providers/google-workspace.md)): sends through the Gmail API with
+  domain-wide delegation, using the platform's identity or a service account key file.
+- `microsoft-365` ([Microsoft 365](docs/providers/microsoft-365.md)): sends through Microsoft Graph `sendMail`, with
+  workload identity federation or a client secret.
 
 ### Changed
 
 - The project is now `keycloak-email-senders`, and the jar is `keycloak-email-sender-aws-ses-<version>.jar`. **When you
   upgrade, delete the old `keycloak-aws-ses-email-sender-<version>.jar` from `providers/`**: both jars register the
-  `aws-ses` provider. The provider id, its options and its behaviour are unchanged.
+  `aws-ses` provider. The provider id and its options are unchanged.
 - Built and tested against Keycloak 26.8.4.
 - An `endpoint` that contains a user name or a password is refused at startup, because the startup log prints it.
 - Error text from Amazon SES is shown on one line and cut at 500 characters.
@@ -62,6 +62,6 @@ All notable changes to this project are documented here. The format follows
   API, signed with SigV4, using the standard AWS credential chain (environment, system properties, profile, web
   identity, ECS and EKS Pod Identity container credentials, EC2 IMDSv2).
 
-[Unreleased]: https://github.com/lorexoff/keycloak-aws-ses-email-sender/compare/v1.0.1...HEAD
-[1.0.1]: https://github.com/lorexoff/keycloak-aws-ses-email-sender/compare/v1.0.0...v1.0.1
-[1.0.0]: https://github.com/lorexoff/keycloak-aws-ses-email-sender/releases/tag/v1.0.0
+[Unreleased]: https://github.com/lorexoff/keycloak-email-senders/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/lorexoff/keycloak-email-senders/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/lorexoff/keycloak-email-senders/releases/tag/v1.0.0
