@@ -168,7 +168,7 @@ it.
 
 Download `keycloak-email-sender-microsoft-365-<version>.jar` from the
 [latest release](https://github.com/lorexoff/keycloak-email-senders/releases/latest) into Keycloak's `providers/`
-directory, then select the provider and build the server:
+directory. Each release lists the jar's SHA-256. Then select the provider and build the server:
 
 ```bash
 bin/kc.sh build --spi-email-sender--provider=microsoft-365
@@ -177,8 +177,11 @@ export AZURE_CLIENT_SECRET=...   # from your secret store; not with workload ide
 bin/kc.sh start --optimized --spi-email-sender--microsoft-365--sender=no-reply@example.org
 ```
 
-In a container, add the jar and run `kc.sh build` in the image. The pod gets the variables as shown
-[above](#workload-identity-federation):
+**Test connection** in the realm's email settings sends a real email.
+
+### Container image
+
+The pod gets the variables as shown [above](#workload-identity-federation).
 
 ```dockerfile
 # syntax=docker/dockerfile:1
@@ -237,14 +240,14 @@ hosts of your cloud:
 
 ## Realm email settings
 
-| Setting | With this provider |
+| Realm setting | What it does with Microsoft 365 |
 |---|---|
-| *From* | The sender that recipients see. It must be an address that the `sender` mailbox [can send as](#one-mailbox-for-every-realm), and it never selects the mailbox. |
-| *From display name* | Sent in the message. Microsoft does not document whether Exchange Online keeps it or shows the mailbox's own name. |
-| *Reply to*, *Reply to display name* | The `Reply-To` header; the *From* values when empty, as with SMTP. |
-| *Envelope from* | **Ignored**, with one warning per server. Exchange Online sets the envelope sender itself. |
-| *Connection timeout*, *Timeout* | Override the server's timeouts when set, for each request. |
-| *Host*, port, encryption, authentication | Ignored. The Admin Console still requires a *Host*: enter any placeholder. |
+| From | The sender that recipients see. It must be an address that the `sender` mailbox [can send as](#one-mailbox-for-every-realm), and it never selects the mailbox. |
+| From display name | Sent in the message. Microsoft does not document whether Exchange Online keeps it or shows the mailbox's own name. |
+| Reply to, Reply to display name | `Reply-To` header, defaulting to From as with SMTP |
+| Envelope from | Ignored, with one warning per server: Exchange Online sets the envelope sender itself. |
+| Connection timeout, Timeout | Take precedence over `connect-timeout` and `read-timeout` when set |
+| Host, Port, Authentication, SSL, StartTLS | Ignored, because there is no SMTP connection. The console requires a Host: any placeholder works. |
 
 **Test connection** sends a real email, which also stays in Sent Items.
 
@@ -344,9 +347,10 @@ eDiscovery searches. So:
   [four requests at a time and 10,000 in ten minutes](https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits)
   for each mailbox, and [4 MB](https://learn.microsoft.com/en-us/graph/use-the-api) for each request, about 3 MB of
   email.
-- **One request per email.** The provider never sends again, not even after a refused access token, because Microsoft
-  documents no way to recognise a repeated message. For the same reason leave Keycloak's `max-retries` for its HTTP
-  client at 0: the provider logs a warning at startup when it is set.
+- **One attempt per email.** Microsoft documents no way to recognise a repeated message, so the provider never sends a
+  message again, not even after a refused access token. If `spi-connections-http-client--default--max-retries` is set,
+  Keycloak's shared HTTP client can repeat a request and deliver the email twice; the provider logs a warning at
+  startup.
 - **Accepted is not delivered.** Microsoft Graph answers before Exchange Online delivers. A later failure arrives as a
   report in the mailbox, not in Keycloak.
 - **Links.** The provider asks for no tracking and there is none to switch off. Exchange Online can still change
@@ -357,8 +361,9 @@ eDiscovery searches. So:
   configure their ASCII-compatible form (`xn--…`).
 - **Logs.** The server log has no recipient, link, token or secret. At `DEBUG` it has the `request-id` and
   `client-request-id` of each accepted email, which Microsoft support can search for.
-- **Not tried with a real organization.** The provider was built from the documentation and tested against a stub of
-  Microsoft Entra ID and Microsoft Graph.
+- **Not tried with a real account.** The provider is tested against a stub of the documented APIs.
+
+To report a vulnerability, see [SECURITY.md](../../SECURITY.md).
 
 ## Troubleshooting
 

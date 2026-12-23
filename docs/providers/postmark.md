@@ -84,8 +84,8 @@ All options are set as `--spi-email-sender--postmark--<name>`, or as the environ
 | `server-token` | `POSTMARK_SERVER_TOKEN` | **required** | Server API token of the server that sends. |
 | `message-stream` | | `outbound` | Id of the transactional message stream to send through. |
 | `endpoint` | | `https://api.postmarkapp.com` | Base URL of the API, to which `/email` is appended. |
-| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection to Postmark. |
-| `read-timeout` | | `10000` | Milliseconds to wait for the Postmark response. The send runs inside a Keycloak transaction. |
+| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection, for each request. |
+| `read-timeout` | | `10000` | Milliseconds to wait for the response, for each request. Kept short on purpose, because the send runs inside a Keycloak transaction. |
 
 ## Realm email settings
 
@@ -117,13 +117,13 @@ it manages the whole account and cannot send.
   display name, can be up to 255 characters and the subject up to 2,000
   ([guide](https://postmarkapp.com/developer/user-guide/send-email-with-api/send-a-single-email)). The provider does not
   check these: Postmark refuses what is too long.
-- **One attempt per email.** The API documents no idempotency key. The provider never resends. If
-  `spi-connections-http-client--default--max-retries` is set, Keycloak's shared HTTP client can retry a request that
-  already reached Postmark and deliver the email twice; the provider logs a warning at startup.
+- **One attempt per email.** The API documents no idempotency key. The provider never sends a message again. If
+  `spi-connections-http-client--default--max-retries` is set, Keycloak's shared HTTP client can repeat a request and
+  deliver the email twice; the provider logs a warning at startup.
 - **Accepted is not delivered.** The message id is logged at debug level; look it up in the server's activity in
   Postmark.
 - **Non-ASCII display names.** They are sent as UTF-8 in the JSON. Postmark's API pages do not say how it treats them.
-- **Not tried with a real account.** The provider is tested against a stub of the documented API only.
+- **Not tried with a real account.** The provider is tested against a stub of the documented API.
 
 To report a vulnerability, see [SECURITY.md](../../SECURITY.md).
 

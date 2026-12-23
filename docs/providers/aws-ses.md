@@ -15,9 +15,8 @@ Keycloak therefore uses the role it already runs as, and **no email secret is st
 
 - 🔐 **No stored secret.** IAM roles via EKS IRSA, ECS and EKS Pod Identity, or EC2 instance profiles (IMDSv2). Temporary credentials are refreshed before they expire.
 - ✉️ **The same email as with SMTP.** The message is built the way Keycloak's SMTP sender builds it: same MIME structure, headers, subject encoding and realm settings.
-- 📦 **No extra dependencies.** No AWS SDK and no third-party library in the jar. It uses the libraries Keycloak already ships, in a 75 KB jar.
-  <!-- TODO(2.0.0): check the jar size of the multi-module build. -->
-- 🧪 **Tested against a real Keycloak.** Over 270 unit tests, SigV4 checked against AWS's published test vectors, and an integration test on a real Keycloak distribution.
+- 📦 **No extra dependencies.** No AWS SDK and no third-party library in the jar. It uses the libraries Keycloak already ships, in a jar of about 100 KB.
+- 🧪 **Tested against a real Keycloak.** Unit tests, SigV4 checked against AWS's published test vectors, and an integration test on a real Keycloak distribution.
 - 🛡️ **Built to fail safely.** Addresses are validated, recipients are redacted from error messages, and response sizes and timeouts are bounded. See [Limits and behaviour to know](#limits-and-behaviour-to-know).
 
 ### How it works
@@ -132,10 +131,10 @@ All options are set as `--spi-email-sender--aws-ses--<name>`, or as the environm
 | Option | Environment fallback | Default | Description |
 |---|---|---|---|
 | `region` | `AWS_REGION`, `AWS_DEFAULT_REGION` | **required** | Region of the verified SES identity. SES identities are per region: a send from another region is denied, not redirected. |
-| `endpoint` | `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL` | `https://email.<region>.amazonaws.com` | Overrides the SES endpoint, for a VPC or FIPS endpoint, or a local stub in tests. |
+| `endpoint` | `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL` | `https://email.<region>.amazonaws.com` | Overrides the SES endpoint, for a VPC or FIPS endpoint, or a local stub in tests. It must not contain a user name or a password. |
 | `configuration-set` | | none | SES configuration set to send through. This is how open, bounce and complaint events reach CloudWatch, SNS or EventBridge. |
-| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection to SES. |
-| `read-timeout` | | `10000` | Milliseconds to wait for the SES response. Kept short on purpose, because the send runs inside a Keycloak transaction. |
+| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection, for each request. |
+| `read-timeout` | | `10000` | Milliseconds to wait for the response, for each request. Kept short on purpose, because the send runs inside a Keycloak transaction. |
 
 There is **deliberately no option for credentials**, so that no secret can end up in Keycloak's configuration.
 
@@ -181,8 +180,8 @@ the v2 `SendEmail` operation. Keep `ses:SendRawEmail` only if you want to be abl
 - **No secret in Keycloak.** No configuration option accepts a credential. Credentials come from the AWS
   credential chain and are redacted when they are printed.
 - **Address validation.** Every address is validated before the request is built, including reply-to and
-  envelope-from. An address carrying a line break is rejected, so it cannot inject headers, and rejected
-  values are sanitised before they appear in an error message.
+  envelope-from. An address with a quoted local part is refused. An address carrying a line break is rejected, so it
+  cannot inject headers, and rejected values are sanitised before they appear in an error message.
 - **Internationalised domains are refused, not converted.** Java's punycode conversion (IDNA2003) maps some
   domains onto different ones: `straße.de` becomes `strasse.de`. A converted address could therefore deliver
   a password reset to someone else's domain (CVE-2026-133227). Configure the ASCII-compatible form (`xn--…`)
@@ -193,9 +192,10 @@ the v2 `SendEmail` operation. Keep `ses:SendRawEmail` only if you want to be abl
 - **Bounded I/O.** Connect and read timeouts are always finite, and response bodies are capped at 1 MiB.
 - **Private by default in logs.** Recipient addresses are redacted from SES error messages before they reach
   the server log.
-- **One attempt per email.** The SES API has no idempotency token. If
-  `spi-connections-http-client-default-max-retries` is set, Keycloak's shared HTTP client can retry a request that
-  already reached SES and deliver the email twice; the provider logs a warning at startup.
+- **One attempt per email.** The SES API has no idempotency token. The provider never sends a message again. If
+  `spi-connections-http-client--default--max-retries` is set, Keycloak's shared HTTP client can repeat a request and
+  deliver the email twice; the provider logs a warning at startup.
+- **Tests.** The integration test runs against a stub of the SES API; no AWS account is involved.
 
 To report a vulnerability, see [SECURITY.md](../../SECURITY.md).
 

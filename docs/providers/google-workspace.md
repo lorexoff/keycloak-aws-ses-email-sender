@@ -42,7 +42,7 @@ sequenceDiagram
 The token is kept for about an hour, so most emails need only the last request. With a key file,
 Keycloak signs the JWT itself and the first two steps do not exist.
 
-**Not tried with a real account yet.** The provider was written from Google's documentation and tested against stubs
+**Not tried with a real account.** The provider was written from Google's documentation and tested against stubs
 of these APIs. What the documentation does not settle is marked as *not verified* on this page.
 
 ## Requirements
@@ -254,8 +254,8 @@ All options are set as `--spi-email-sender--google-workspace--<name>`, or as the
 | `federation-audience` | | **required** with `workload-identity-federation` | Full resource name of the pool's provider, starting with `//iam.googleapis.com/projects/`. |
 | `key-file` | `GOOGLE_APPLICATION_CREDENTIALS` | **required** with `key-file` | Path of the JSON key. The variable is read only with `authentication=key-file`. The file is read again whenever a token is needed, so a rotated key needs no restart. |
 | `endpoint` | | `https://gmail.googleapis.com` | Overrides the Gmail API URL, for a local stub in tests. |
-| `connect-timeout` | | `10000` | Milliseconds to wait for each TCP connection to Google. |
-| `read-timeout` | | `10000` | Milliseconds to wait for each response. Kept short on purpose, because the send runs inside a Keycloak transaction. |
+| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection, for each request. |
+| `read-timeout` | | `10000` | Milliseconds to wait for the response, for each request. Kept short on purpose, because the send runs inside a Keycloak transaction. |
 
 Tokens are always requested from Google's own addresses. There is **deliberately no option to change them**, because
 whoever receives the signed JWT can send as your users. The `token_uri` in a key file is ignored for the same reason.
@@ -267,7 +267,7 @@ whoever receives the signed JWT can send as your users. The `token_uri` in a key
 | From | Sender of the message. It must be the address in `sender` or one of its verified aliases, and it never changes the user that Keycloak sends as. |
 | From display name | Display name in the message. Whether Gmail always keeps it is not verified. |
 | Reply to, Reply to display name | `Reply-To` header, defaulting to From as with SMTP |
-| Envelope from | Ignored, with one warning in the log: the Gmail API has no parameter for it, and Gmail chooses the envelope sender. |
+| Envelope from | Ignored, with one warning per server: the Gmail API has no parameter for it, and Gmail chooses the envelope sender. |
 | Connection timeout, Timeout | Take precedence over `connect-timeout` and `read-timeout` when set |
 | Host, Port, Authentication, SSL, StartTLS | Ignored, because there is no SMTP connection. The console requires a Host: any placeholder works. |
 
@@ -320,12 +320,13 @@ configures the server.
 - **Data residency.** The API has one global address. Where the sent copies are stored depends on the
   [data region](https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data) of
   the sending user and on the Workspace edition.
-- **One attempt per email.** The Gmail API has no idempotency key, so the provider never sends a message twice, also
-  after a temporary error. If `spi-connections-http-client--default--max-retries` is set, Keycloak's HTTP client can
-  repeat a request by itself; the provider logs a warning at startup.
+- **One attempt per email.** The Gmail API has no idempotency key, so the provider never sends a message again, also
+  after a temporary error. If `spi-connections-http-client--default--max-retries` is set, Keycloak's shared HTTP client
+  can repeat a request and deliver the email twice; the provider logs a warning at startup.
 - **The first email of each hour is slower.** It takes up to three more requests, each within the timeouts above.
 - **Internationalised domains are refused, not converted.** Configure the ASCII-compatible form (`xn--…`).
 - **Private in logs.** Addresses are removed from Google's error messages, and tokens and keys never appear in them.
+- **Not tried with a real account.** The provider is tested against a stub of the documented APIs.
 
 To report a vulnerability, see [SECURITY.md](../../SECURITY.md).
 
