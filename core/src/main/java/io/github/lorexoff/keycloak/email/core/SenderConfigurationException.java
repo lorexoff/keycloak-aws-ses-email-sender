@@ -14,24 +14,26 @@
  * limitations under the License.
  */
 
-package io.github.lorexoff.keycloak.email.aws;
+package io.github.lorexoff.keycloak.email.core;
 
 /**
- * The SES sender is misconfigured.
+ * An email sender's server options cannot be used.
  * <p>
- * Unchecked on purpose: when this provider is the server's selected email sender the condition is
+ * Unchecked on purpose: when the provider is the server's selected email sender the condition is
  * fatal at boot — a Keycloak that cannot send email cannot verify an address or reset a password,
  * and discovering that at the first password reset instead of at startup is strictly worse. When the
- * provider is merely present on the classpath and another sender is selected, the factory catches it
- * and the server starts normally.
+ * provider is merely present on the classpath and another sender is selected,
+ * {@link ApiEmailSenderProviderFactory} catches it and the server starts normally.
+ * <p>
+ * The message reaches the server log and must never quote a secret.
  */
-public class AwsSesConfigurationException extends RuntimeException {
+public class SenderConfigurationException extends RuntimeException {
 
-    public AwsSesConfigurationException(String message) {
+    public SenderConfigurationException(String message) {
         super(message);
     }
 
-    public AwsSesConfigurationException(String message, Throwable cause) {
+    public SenderConfigurationException(String message, Throwable cause) {
         super(message, cause);
     }
 }

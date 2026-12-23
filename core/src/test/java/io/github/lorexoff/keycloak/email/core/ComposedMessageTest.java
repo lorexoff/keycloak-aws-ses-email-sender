@@ -20,7 +20,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -35,12 +37,17 @@ import jakarta.mail.internet.MimeUtility;
 import org.keycloak.email.EmailException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasLength;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
@@ -271,6 +278,108 @@ class ComposedMessageTest {
         assertThat(parsed.getSubject(), is("Reimposta la password Bcc: attaccante@example.com"));
     }
 
+    /**
+     * The display names come from the realm's settings, which a realm administrator who is not a server
+     * administrator can edit. The assertion is on the raw header lines rather than on a parsed message,
+     * because the raw bytes are what the service gets, and its parser is not the one used here.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "\r\nBcc: someone@example.com",
+            "\nBcc: someone@example.com",
+            "\rBcc: someone@example.com",
+            "Example\r\nBcc: someone@example.com",
+            "Example\r\n\r\nBcc: someone@example.com",
+            "Example\n\nBcc: someone@example.com\n\n",
+            "Example\r\nBcc: someone@example.com\r\nX-Padding: long enough to make the header fold, and then some more",
+            "Società\r\nBcc: someone@example.com"})
+    void neverStartsANewHeaderFromADisplayName(String displayName) throws Exception {
+        config.put("fromDisplayName", displayName);
+        config.put("replyTo", "supporto@aldotime.it");
+        config.put("replyToDisplayName", displayName);
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
+                ASCII_BODY, null);
+
+        String raw = new String(message.mime(), StandardCharsets.ISO_8859_1);
+        String headers = raw.substring(0, raw.indexOf("\r\n\r\n"));
+        List<String> names = Arrays.stream(headers.split("\r\n"))
+                .filter(line -> !line.startsWith(" ") && !line.startsWith("\t"))
+                .map(line -> line.substring(0, Math.max(line.indexOf(':'), 0)))
+                .toList();
+        assertThat(headers, names, containsInAnyOrder(
+                "Date", "From", "Reply-To", "To", "Message-ID", "Subject", "MIME-Version", "Content-Type"));
+        assertThat(message.fromHeaderValue(), not(matchesPattern("(?s).*\\p{Cntrl}.*")));
+    }
+
+    /** The three forms of the sender come from one cleaned name, or services would disagree on who wrote. */
+    @Test
+    void cleansTheDisplayNameTheSameWayInEveryForm() throws Exception {
+        config.put("fromDisplayName", "\r\nExample\r\n\tTeam\u0085");
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
+                ASCII_BODY, null);
+
+        assertThat(message.fromHeaderValue(), is("Example Team <noreply@aldotime.it>"));
+        assertThat(message.fromMailbox(), is("Example Team <noreply@aldotime.it>"));
+        assertThat(message.fromDisplayName(), is("Example Team"));
+        assertThat(parse(message.mime()).getHeader("From", null), is("Example Team <noreply@aldotime.it>"));
+    }
+
+    @Test
+    void treatsADisplayNameOfControlCharactersAsNoDisplayName() throws Exception {
+        config.put("fromDisplayName", "\r\n\u0085\u2028\u0000");
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
+                ASCII_BODY, null);
+
+        assertThat(message.fromHeaderValue(), is("noreply@aldotime.it"));
+        assertThat(message.fromMailbox(), is("noreply@aldotime.it"));
+        assertThat(message.fromDisplayName(), is(nullValue()));
+        assertThat(parse(message.mime()).getHeader("From", null), is("noreply@aldotime.it"));
+    }
+
+    /** A service builds its own headers from the structured names, so they must not carry the line break to it. */
+    @Test
+    void keepsTheStructuredDisplayNamesOnOneLine() throws Exception {
+        config.put("fromDisplayName", "Example\r\nBcc: someone@example.com\u2028\t\n");
+        config.put("replyTo", "supporto@aldotime.it");
+        config.put("replyToDisplayName", "\r\n\r\nBcc: someone@example.com");
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
+                ASCII_BODY, null);
+
+        assertThat(message.fromDisplayName(), is("Example Bcc: someone@example.com"));
+        assertThat(message.fromMailbox(), is("\"Example Bcc: someone@example.com\" <noreply@aldotime.it>"));
+        assertThat(message.replyToDisplayName(), is("Bcc: someone@example.com"));
+        assertThat(message.replyToMailbox(), is("\"Bcc: someone@example.com\" <supporto@aldotime.it>"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "AldoTime               | AldoTime <noreply@aldotime.it>",
+            "John Doe               | John Doe <noreply@aldotime.it>",
+            "Società Perché         | Società Perché <noreply@aldotime.it>",
+            "Doe, John              | \"Doe, John\" <noreply@aldotime.it>",
+            "Example Inc.           | \"Example Inc.\" <noreply@aldotime.it>",
+            "The \"Example\" team | \"The \\\"Example\\\" team\" <noreply@aldotime.it>",
+            "back\\slash          | \"back\\\\slash\" <noreply@aldotime.it>",
+            "a\\\"b             | \"a\\\\\\\"b\" <noreply@aldotime.it>",
+            "x <evil@example.com>   | \"x <evil@example.com>\" <noreply@aldotime.it>",
+            "=?UTF-8?Q?Example?=    | \"=?UTF-8?Q?Example?=\" <noreply@aldotime.it>",
+            "`   `                  | noreply@aldotime.it"})
+    void rendersTheSenderAsOneUnencodedMailbox(String displayName, String mailbox) throws Exception {
+        config.put("fromDisplayName", displayName);
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
+                ASCII_BODY, null);
+
+        assertThat(message.fromMailbox(), is(mailbox));
+        // The realm sets no reply-to, so it is the sender.
+        assertThat(message.replyToMailbox(), is(mailbox));
+        assertThat(new InternetAddress(mailbox).getAddress(), is(FROM_ADDRESS));
+    }
+
     @Test
     void carriesNonAsciiBodiesThroughTheRoundTripUnchanged() throws Exception {
         String text = "Buongiorno Loré,\npuò reimpostare la password qui: → https://aldotime.it/reset\n";
@@ -412,7 +521,7 @@ class ComposedMessageTest {
                 () -> ComposedMessage.compose(SERVICE_NAME, config, "utente@straße.de", "Reset your password", ASCII_BODY, null));
 
         assertThat(failure.getMessage(),
-                is("Amazon SES does not support internationalised (non 7-bit ASCII) recipient domains,"
+                is("The Amazon SES email sender does not support internationalised (non 7-bit ASCII) recipient domains,"
                         + " but 'utente@straße.de' has one. Configure the address with the ASCII-compatible"
                         + " form of its domain (xn--...)"));
     }
@@ -422,7 +531,7 @@ class ComposedMessageTest {
         config.put("from", "noreply@münchen.example");
 
         assertThat(composeFailure().getMessage(),
-                is("Amazon SES does not support internationalised (non 7-bit ASCII) sender domains,"
+                is("The Amazon SES email sender does not support internationalised (non 7-bit ASCII) sender domains,"
                         + " but 'noreply@münchen.example' has one. Configure the address with the"
                         + " ASCII-compatible form of its domain (xn--...)"));
     }
@@ -447,7 +556,7 @@ class ComposedMessageTest {
         config.put("from", "nöreply@aldotime.it");
 
         assertThat(composeFailure().getMessage(),
-                is("Amazon SES does not support internationalised (non 7-bit ASCII) sender addresses,"
+                is("The Amazon SES email sender does not support internationalised (non 7-bit ASCII) sender addresses,"
                         + " but 'nöreply@aldotime.it' has a local part that cannot be expressed in ASCII"));
     }
 
@@ -457,7 +566,7 @@ class ComposedMessageTest {
                 () -> ComposedMessage.compose(SERVICE_NAME, config, "ütente@example.com", "Reset your password", ASCII_BODY, null));
 
         assertThat(failure.getMessage(),
-                is("Amazon SES does not support internationalised (non 7-bit ASCII) recipient addresses,"
+                is("The Amazon SES email sender does not support internationalised (non 7-bit ASCII) recipient addresses,"
                         + " but 'ütente@example.com' has a local part that cannot be expressed in ASCII"));
     }
 

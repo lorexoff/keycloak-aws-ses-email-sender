@@ -20,14 +20,13 @@ import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import io.github.lorexoff.keycloak.email.core.ApiEmailSenderProvider;
 import io.github.lorexoff.keycloak.email.core.ComposedMessage;
 import io.github.lorexoff.keycloak.email.core.EmailAddresses;
 import io.github.lorexoff.keycloak.email.core.HttpTransport;
-import io.github.lorexoff.keycloak.email.core.RealmTimeouts;
+import io.github.lorexoff.keycloak.email.core.Timeouts;
 
 import org.keycloak.email.EmailException;
-import org.keycloak.email.EmailSenderProvider;
-import org.keycloak.models.UserModel;
 
 import org.jboss.logging.Logger;
 
@@ -48,7 +47,7 @@ import static org.keycloak.utils.StringUtil.isNotBlank;
  * {@code multipart/alternative} message, the same headers, built from the same realm SMTP settings.
  * Only the transport differs.
  */
-public class AwsSesEmailSenderProvider implements EmailSenderProvider {
+public class AwsSesEmailSenderProvider extends ApiEmailSenderProvider {
 
     private static final Logger logger = Logger.getLogger(AwsSesEmailSenderProvider.class);
 
@@ -58,72 +57,28 @@ public class AwsSesEmailSenderProvider implements EmailSenderProvider {
      */
     private static final AtomicBoolean ENVELOPE_FROM_WARNING_EMITTED = new AtomicBoolean();
 
-    private final AwsSesConfig sesConfig;
     private final SesClient client;
-    private final HttpTransport transport;
     private final Clock clock;
 
     AwsSesEmailSenderProvider(AwsSesConfig sesConfig, SesClient client, HttpTransport transport, Clock clock) {
-        this.sesConfig = sesConfig;
+        super(AwsSesConfig.SERVICE_NAME, transport, sesConfig.timeouts());
         this.client = client;
-        this.transport = transport;
         this.clock = clock;
     }
 
     @Override
-    public void send(Map<String, String> config, UserModel user, String subject, String textBody, String htmlBody)
-            throws EmailException {
-        String address = user.getEmail();
-        if (address == null) {
-            throw new EmailException("No email address configured for the user");
-        }
-        send(config, address, subject, textBody, htmlBody);
+    protected String deliver(HttpTransport transport, Timeouts timeouts, ComposedMessage message,
+                             Map<String, String> realmConfig) throws EmailException {
+        return "messageId=" + client.sendEmail(transport, message, feedbackForwardingAddress(realmConfig),
+                timeouts.connectMillis(), timeouts.readMillis(), clock.instant());
     }
 
     @Override
-    public void send(Map<String, String> config, String address, String subject, String textBody, String htmlBody)
-            throws EmailException {
-        ComposedMessage message = ComposedMessage.compose(AwsSesConfig.SERVICE_NAME, config, address, subject,
-                textBody, htmlBody);
-
-        String messageId = client.sendEmail(transport, message, feedbackForwardingAddress(config),
-                RealmTimeouts.millis(config.get("connectionTimeout"), sesConfig.connectTimeoutMillis()),
-                RealmTimeouts.millis(config.get("timeout"), sesConfig.readTimeoutMillis()),
-                clock.instant());
-
-        // No recipient address in the log line: a Keycloak server logs at DEBUG in plenty of
-        // deployments, and who was sent a password reset is exactly the sort of thing that should not
-        // accumulate there. "Accepted", not "delivered" — SES can accept a message it never delivers.
-        logger.debugf("Amazon SES accepted an email for delivery (messageId=%s)", messageId);
-    }
-
-    /**
-     * Static validation of the realm's email settings, called by newer servers when an administrator
-     * saves or imports a realm.
-     * <p>
-     * Declared without {@code @Override} on purpose. {@code EmailSenderProvider.validate} was added
-     * to the SPI after 26.0 and — because it was backported — is present in 26.2.8+ and 26.3.3+ but
-     * absent from 26.0.x, 26.1.x and 26.3.0–26.3.2. Annotating it would make this class refuse to
-     * compile against the older SPI; declaring it plainly satisfies the newer servers, which call it,
-     * and is dead weight on the older ones, which do not. A class that omitted it would instead fail
-     * with an {@code AbstractMethodError} the first time an administrator saved a realm.
-     * <p>
-     * Only addresses are checked, and nothing here touches the network: this runs on the realm-update
-     * request path, and an SES deployment legitimately has no host, port, user or password to verify.
-     */
     public void validate(Map<String, String> config) throws EmailException {
-        EmailAddresses.requireSendable(AwsSesConfig.SERVICE_NAME, config.get("from"), "sender");
-        if (isNotBlank(config.get("replyTo"))) {
-            EmailAddresses.requireSendable(AwsSesConfig.SERVICE_NAME, config.get("replyTo"), "reply-to");
-        }
+        super.validate(config);
         if (isNotBlank(config.get("envelopeFrom"))) {
             EmailAddresses.requireSendable(AwsSesConfig.SERVICE_NAME, config.get("envelopeFrom"), "envelope-from");
         }
-    }
-
-    @Override
-    public void close() {
-        // The HTTP client belongs to Keycloak's HttpClientProvider and must outlive this provider.
     }
 
     private String feedbackForwardingAddress(Map<String, String> config) throws EmailException {

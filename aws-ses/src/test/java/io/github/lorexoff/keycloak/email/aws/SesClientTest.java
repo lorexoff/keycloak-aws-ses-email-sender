@@ -343,7 +343,7 @@ class SesClientTest {
         Config.init(new Config.SystemPropertiesConfigProvider());
         System.setProperty(SPI_PREFIX + "region", REGION);
         options.forEach((key, value) -> System.setProperty(SPI_PREFIX + key, value));
-        return AwsSesConfig.from(Config.scope("emailSender", "aws-ses"), TestEnvironment.empty());
+        return AwsSesConfig.from(TestEnvironment.empty().senderOptions());
     }
 
     private static AwsCredentialsProviderChain chain(AwsCredentials credentials) {

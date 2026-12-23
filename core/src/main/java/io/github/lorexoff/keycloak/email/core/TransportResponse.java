@@ -16,10 +16,16 @@
 
 package io.github.lorexoff.keycloak.email.core;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import org.keycloak.util.JsonSerialization;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.MissingNode;
 
 /**
  * The response of an {@link HttpTransport} exchange.
@@ -43,6 +49,27 @@ public record TransportResponse(int status, Map<String, String> headers, byte[] 
 
     public String bodyAsString() {
         return new String(body, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The body as JSON, or a missing node when it is anything else.
+     * <p>
+     * A body that is not JSON is unremarkable in an error — a proxy or a load balancer in front of the
+     * service answers in HTML — and the status still carries the diagnosis.
+     */
+    public JsonNode json() {
+        try {
+            JsonNode json = JsonSerialization.mapper.readTree(body);
+            return json == null ? MissingNode.getInstance() : json;
+        } catch (IOException e) {
+            return MissingNode.getInstance();
+        }
+    }
+
+    /** Without the headers and the body, which can carry a token. */
+    @Override
+    public String toString() {
+        return "HTTP " + status;
     }
 
     public boolean isSuccessful() {

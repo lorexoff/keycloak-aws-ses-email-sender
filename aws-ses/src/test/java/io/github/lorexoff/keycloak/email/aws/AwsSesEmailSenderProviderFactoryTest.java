@@ -16,13 +16,13 @@
 
 package io.github.lorexoff.keycloak.email.aws;
 
-import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Locale;
 
+import io.github.lorexoff.keycloak.email.core.SenderConfigurationException;
+import io.github.lorexoff.keycloak.email.core.TestSessions;
+
 import org.keycloak.Config;
-import org.keycloak.connections.httpclient.HttpClientProvider;
-import org.keycloak.models.KeycloakSession;
 import org.keycloak.provider.ProviderConfigProperty;
 
 import org.junit.jupiter.api.AfterEach;
@@ -58,11 +58,11 @@ class AwsSesEmailSenderProviderFactoryTest {
 
     private static final String REGION_OPTION = "keycloak.emailSender.aws-ses.region";
 
-    /** What {@code --spi-email-sender-provider} / {@code KC_SPI_EMAIL_SENDER_PROVIDER} lands in. */
+    /** What {@code --spi-email-sender--provider} / {@code KC_SPI_EMAIL_SENDER__PROVIDER} lands in. */
     private static final String SELECTED_EMAIL_SENDER = "keycloak.emailSender.provider";
 
     /**
-     * What {@code --spi-email-sender-provider-default} lands in. Keycloak's own resolution falls back
+     * What {@code --spi-email-sender--provider-default} lands in. Keycloak's own resolution falls back
      * to it when {@code provider} is unset, so it selects this sender just as effectively.
      */
     private static final String DEFAULT_EMAIL_SENDER = "keycloak.emailSender.provider.default";
@@ -72,7 +72,7 @@ class AwsSesEmailSenderProviderFactoryTest {
      * rather than as no region at all.
      * <p>
      * The distinction matters for the test, not for the provider: both raise the same
-     * {@link AwsSesConfigurationException} out of {@link AwsSesConfig#from}, and it is that exception
+     * {@link SenderConfigurationException} out of {@link AwsSesConfig#from}, and it is that exception
      * that decides whether the boot survives. But {@code init} reads the process environment through
      * {@link io.github.lorexoff.keycloak.email.aws.credentials.AwsEnvironment#SYSTEM}, and a test cannot unset
      * {@code AWS_REGION} — so "no region anywhere" is only reproducible on a machine that exports
@@ -125,7 +125,7 @@ class AwsSesEmailSenderProviderFactoryTest {
 
         factory.init(Config.scope("emailSender", "aws-ses"));
 
-        assertThat(factory.create(sessionOfferingKeycloaksHttpClient()),
+        assertThat(factory.create(TestSessions.withHttpClient()),
                 is(instanceOf(AwsSesEmailSenderProvider.class)));
     }
 
@@ -147,14 +147,14 @@ class AwsSesEmailSenderProviderFactoryTest {
 
         factory.init(Config.scope("emailSender", "aws-ses"));
 
-        AwsSesConfigurationException thrown =
-                assertThrows(AwsSesConfigurationException.class, () -> factory.create(null));
+        SenderConfigurationException thrown =
+                assertThrows(SenderConfigurationException.class, () -> factory.create(null));
         assertThat(thrown.getMessage(), containsString(UNUSABLE_REGION));
     }
 
     /**
      * The same quiet start when the <em>default</em> provider names someone else. A check that read
-     * only {@code --spi-email-sender-provider} gets this branch right by accident;
+     * only {@code --spi-email-sender--provider} gets this branch right by accident;
      * {@link #failsTheBootWhenItIsTheDefaultSenderAndCannotBeConfigured()} is where the same check
      * gets it wrong in the direction that matters.
      */
@@ -165,7 +165,7 @@ class AwsSesEmailSenderProviderFactoryTest {
 
         factory.init(Config.scope("emailSender", "aws-ses"));
 
-        assertThrows(AwsSesConfigurationException.class, () -> factory.create(null));
+        assertThrows(SenderConfigurationException.class, () -> factory.create(null));
     }
 
     /**
@@ -178,15 +178,15 @@ class AwsSesEmailSenderProviderFactoryTest {
         System.setProperty(REGION_OPTION, UNUSABLE_REGION);
         System.setProperty(SELECTED_EMAIL_SENDER, "aws-ses");
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
                 () -> factory.init(Config.scope("emailSender", "aws-ses")));
 
         assertThat(thrown.getMessage(), containsString(UNUSABLE_REGION));
     }
 
     /**
-     * {@code --spi-email-sender-provider-default=aws-ses} selects this sender exactly as
-     * {@code --spi-email-sender-provider=aws-ses} does: Keycloak's session factory resolves the
+     * {@code --spi-email-sender--provider-default=aws-ses} selects this sender exactly as
+     * {@code --spi-email-sender--provider=aws-ses} does: Keycloak's session factory resolves the
      * default provider whenever the explicit one is unset. A fail-closed check that read only the
      * explicit setting would let such a server boot with a broken SES configuration and report it,
      * for the first time, to a user waiting for a password-reset mail.
@@ -196,7 +196,7 @@ class AwsSesEmailSenderProviderFactoryTest {
         System.setProperty(REGION_OPTION, UNUSABLE_REGION);
         System.setProperty(DEFAULT_EMAIL_SENDER, "aws-ses");
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
                 () -> factory.init(Config.scope("emailSender", "aws-ses")));
 
         assertThat(thrown.getMessage(), containsString(UNUSABLE_REGION));
@@ -217,14 +217,14 @@ class AwsSesEmailSenderProviderFactoryTest {
 
         // The explicit setting says SMTP, so the broken SES configuration is not fatal.
         factory.init(Config.scope("emailSender", "aws-ses"));
-        assertThrows(AwsSesConfigurationException.class, () -> factory.create(null));
+        assertThrows(SenderConfigurationException.class, () -> factory.create(null));
 
         // Swapped, and a fresh factory because init() is a once-per-boot call: now the explicit
         // setting says SES, and the same configuration must stop the boot.
         System.setProperty(DEFAULT_EMAIL_SENDER, "default");
         System.setProperty(SELECTED_EMAIL_SENDER, "aws-ses");
 
-        assertThrows(AwsSesConfigurationException.class,
+        assertThrows(SenderConfigurationException.class,
                 () -> new AwsSesEmailSenderProviderFactory().init(Config.scope("emailSender", "aws-ses")));
     }
 
@@ -260,21 +260,5 @@ class AwsSesEmailSenderProviderFactoryTest {
                 assertThat(name, not(containsString(secretish)));
             }
         }
-    }
-
-    /**
-     * A session that answers {@code getProvider} with an {@link HttpClientProvider} and does nothing
-     * else. Both interfaces are JDK proxies rather than hand-written classes for the same reason this
-     * test drives a real {@link Config.Scope}: both gain methods between server versions, and an
-     * implementation of either would stop compiling on the next one. There is no mocking framework on
-     * this classpath by design. The HTTP client itself is never touched — {@code create} only stores
-     * it — so the provider proxy may answer {@code null}.
-     */
-    private static KeycloakSession sessionOfferingKeycloaksHttpClient() {
-        Object httpClientProvider = Proxy.newProxyInstance(HttpClientProvider.class.getClassLoader(),
-                new Class<?>[]{HttpClientProvider.class}, (proxy, method, arguments) -> null);
-        return (KeycloakSession) Proxy.newProxyInstance(KeycloakSession.class.getClassLoader(),
-                new Class<?>[]{KeycloakSession.class}, (proxy, method, arguments) ->
-                        "getProvider".equals(method.getName()) ? httpClientProvider : null);
     }
 }

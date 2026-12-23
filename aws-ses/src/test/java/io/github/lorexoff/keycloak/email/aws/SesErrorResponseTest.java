@@ -188,6 +188,17 @@ class SesErrorResponseTest {
         assertThat(described, containsString("req-42"));
     }
 
+    /** All of it reaches the log, where a line break would forge a line. */
+    @Test
+    void keepsWhateverTheAnswerContainsOnOneLine() {
+        SesErrorResponse error = SesErrorResponse.parse(response(400, Map.of("x-amzn-RequestId", "req\n42"),
+                "{\"code\":\"Message\\r\\nRejected\",\"message\":\"first\\nsecond\"}"));
+
+        assertThat(error.describe(),
+                is("Amazon SES rejected the message (HTTP 400, Message Rejected): first second [aws-request-id: req 42]"));
+        assertThat(error.describeForLog(), is("status=400 error=Message Rejected awsRequestId=req 42"));
+    }
+
     private static TransportResponse response(int status, Map<String, String> headers, String body) {
         return new TransportResponse(status, headers, body.getBytes(StandardCharsets.UTF_8));
     }

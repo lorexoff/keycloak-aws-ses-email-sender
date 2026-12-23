@@ -16,19 +16,29 @@
 
 package io.github.lorexoff.keycloak.email.core;
 
-/**
- * Which timeout a send uses.
- * <p>
- * Realm-level timeouts win over the server-wide ones, mirroring the SMTP sender, so an administrator
- * who has already tuned the realm's mail timeouts keeps them after the switch.
- */
-public final class RealmTimeouts {
+import java.util.Map;
 
-    private RealmTimeouts() {
+/**
+ * How long one HTTP request may take.
+ *
+ * @param connectMillis TCP connect timeout
+ * @param readMillis    socket read timeout
+ */
+public record Timeouts(int connectMillis, int readMillis) {
+
+    /**
+     * The timeouts of a send for one realm.
+     * <p>
+     * Realm-level timeouts win over the server-wide ones, mirroring the SMTP sender, so an administrator
+     * who has already tuned the realm's mail timeouts keeps them after the switch. An absent or unusable
+     * value leaves the server-wide one.
+     */
+    public Timeouts forRealm(Map<String, String> realmConfig) {
+        return new Timeouts(millis(realmConfig.get("connectionTimeout"), connectMillis),
+                millis(realmConfig.get("timeout"), readMillis));
     }
 
-    /** @return the realm's value in milliseconds, or {@code fallback} when it is absent or unusable */
-    public static int millis(String realmValue, int fallback) {
+    private static int millis(String realmValue, int fallback) {
         if (realmValue == null || realmValue.isBlank()) {
             return fallback;
         }
