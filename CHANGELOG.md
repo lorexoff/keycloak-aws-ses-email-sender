@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Email addresses with a quoted local part, such as `"a,b"@example.com`, are refused. The quotes can hide a second
+  address, and software that ignores them could send a password reset there. This applies to recipients and to the
+  realm's From, Reply-To and envelope-from addresses.
+
 ### Added
 
 - A `resend` email sender (`keycloak-email-sender-resend-<version>.jar`) that sends realm email through the Resend
