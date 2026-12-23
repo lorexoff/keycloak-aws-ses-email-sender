@@ -19,19 +19,19 @@ package io.github.lorexoff.keycloak.email.aws;
 import java.io.IOException;
 
 /**
- * Executes an {@link AwsHttpRequest} exactly as described.
+ * Executes an {@link TransportRequest} exactly as described.
  * <p>
  * "Exactly" is the whole contract. An implementation must not add, remove, reorder or rewrite any
  * header the caller set, must not follow redirects, and must not itself retry a request whose bytes
- * already reached the wire: the first two would break the SigV4 signature, the third would send a
- * transactional email twice, because SES {@code SendEmail} has no idempotency token.
+ * already reached the wire: the first two would break a signed request or replay its credentials
+ * elsewhere, the third would send a transactional email twice to a service without an idempotency key.
  * <p>
  * The last one is only as strong as the client underneath. {@code KeycloakHttpTransport} runs on the
  * server's shared Apache client, which installs a retry handler of its own and turns it into a
  * resend-after-send when {@code spi-connections-http-client-default-max-retries} is set; that cannot
- * be opted out of per request, so the factory warns at startup when it sees it.
+ * be opted out of per request, so a sender's factory warns at startup when it sees it.
  */
-public interface AwsHttpTransport {
+public interface HttpTransport {
 
-    AwsHttpResponse exchange(AwsHttpRequest request) throws IOException;
+    TransportResponse exchange(TransportRequest request) throws IOException;
 }

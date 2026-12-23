@@ -17,7 +17,6 @@
 package io.github.lorexoff.keycloak.email.aws;
 
 import java.io.IOException;
-import java.util.regex.Pattern;
 
 import org.keycloak.util.JsonSerialization;
 
@@ -35,8 +34,6 @@ import com.fasterxml.jackson.databind.JsonNode;
  */
 record SesErrorResponse(int status, String errorCode, String message, String requestId) {
 
-    private static final Pattern ADDRESS = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
-
     /**
      * Extracts the error from a non-2xx response.
      * <p>
@@ -48,7 +45,7 @@ record SesErrorResponse(int status, String errorCode, String message, String req
      * {@code Message} depending on the operation — reading only one casing yields empty error text
      * exactly when an operator most needs it.
      */
-    static SesErrorResponse parse(AwsHttpResponse response) {
+    static SesErrorResponse parse(TransportResponse response) {
         String errorCode = sanitizeErrorType(response.header("x-amzn-ErrorType"));
         String message = null;
 
@@ -122,7 +119,7 @@ record SesErrorResponse(int status, String errorCode, String message, String req
         }
         description.append(')');
         if (message != null) {
-            description.append(": ").append(redactAddresses(message));
+            description.append(": ").append(EmailAddresses.redact(message));
         }
         if (isThrottling()) {
             description.append(" [the account's SES sending rate or quota was exceeded]");
@@ -131,18 +128,6 @@ record SesErrorResponse(int status, String errorCode, String message, String req
             description.append(" [aws-request-id: ").append(requestId).append(']');
         }
         return description.toString();
-    }
-
-    /**
-     * Removes anything address-shaped from AWS's text.
-     * <p>
-     * The text itself is what makes a failure actionable — "Email address is not verified" tells an
-     * administrator exactly what to fix — but it names the recipient, and this message does not stay
-     * in the administrator's browser: the callers of the email SPI log the whole exception, so
-     * without this the address ends up in the server log for every failed send.
-     */
-    private static String redactAddresses(String message) {
-        return ADDRESS.matcher(message).replaceAll("<address redacted>");
     }
 
     /** Log-facing summary: status, error name and request id only — never the message, which can name a recipient. */

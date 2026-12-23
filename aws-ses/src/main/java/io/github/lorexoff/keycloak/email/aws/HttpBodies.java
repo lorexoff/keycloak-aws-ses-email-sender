@@ -23,10 +23,9 @@ import java.io.InputStream;
 /**
  * Reads a response body without letting the peer decide how much memory to take.
  * <p>
- * Shared by both transports rather than written twice: the bound is not about SES, whose answers are
- * a few hundred bytes, but about the credential endpoints — a peer that announces an enormous
- * {@code Content-Length}, or streams a body that never ends, would otherwise pin a request thread and
- * its heap inside a Keycloak transaction.
+ * Shared by both transports rather than written twice. The answers of an email API are a few hundred
+ * bytes, but a peer that announces an enormous {@code Content-Length}, or streams a body that never
+ * ends, would otherwise pin a request thread and its heap inside a Keycloak transaction.
  */
 final class HttpBodies {
 

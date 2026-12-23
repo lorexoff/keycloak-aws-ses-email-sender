@@ -50,7 +50,7 @@ class AwsV4SignerTest {
 
     @Test
     void signsAwsPublishedGetVanillaExample() {
-        AwsHttpRequest request = request("GET", URI.create("https://example.amazonaws.com/"),
+        TransportRequest request = request("GET", URI.create("https://example.amazonaws.com/"),
                 Map.of("Host", "example.amazonaws.com"), new byte[0]);
 
         Map<String, String> signed = new AwsV4Signer("us-east-1", "service")
@@ -74,7 +74,7 @@ class AwsV4SignerTest {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Host", "example.amazonaws.com");
         headers.put("My-Header1", " value1  value2     value3");
-        AwsHttpRequest request = request("GET", URI.create("https://example.amazonaws.com/"), headers, new byte[0]);
+        TransportRequest request = request("GET", URI.create("https://example.amazonaws.com/"), headers, new byte[0]);
 
         Map<String, String> signed = new AwsV4Signer("us-east-1", "service")
                 .sign(request, AwsCredentials.of(ACCESS_KEY_ID, SECRET_ACCESS_KEY), SIGNING_TIME);
@@ -98,7 +98,7 @@ class AwsV4SignerTest {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Host", "email.eu-central-1.amazonaws.com");
         headers.put("Content-Type", "application/json");
-        AwsHttpRequest request = request("POST",
+        TransportRequest request = request("POST",
                 URI.create("https://email.eu-central-1.amazonaws.com/v2/email/outbound-emails"), headers, body);
         AwsCredentials credentials = new AwsCredentials("ASIAEXAMPLE123456789", SECRET_ACCESS_KEY,
                 "FwoGZXIvYXdzEExampleSessionToken==", Instant.parse("2026-09-03T11:00:00Z"));
@@ -127,7 +127,7 @@ class AwsV4SignerTest {
         headers.put("Content-Length", "0");
         headers.put("Connection", "keep-alive");
         headers.put("Accept-Encoding", "gzip,deflate");
-        AwsHttpRequest request = request("GET", URI.create("https://example.amazonaws.com/"), headers, new byte[0]);
+        TransportRequest request = request("GET", URI.create("https://example.amazonaws.com/"), headers, new byte[0]);
 
         Map<String, String> signed = new AwsV4Signer("us-east-1", "service")
                 .sign(request, AwsCredentials.of(ACCESS_KEY_ID, SECRET_ACCESS_KEY), SIGNING_TIME);
@@ -140,7 +140,7 @@ class AwsV4SignerTest {
 
     @Test
     void bindsTheSignatureToRegionAndService() {
-        AwsHttpRequest request = request("GET", URI.create("https://example.amazonaws.com/"),
+        TransportRequest request = request("GET", URI.create("https://example.amazonaws.com/"),
                 Map.of("Host", "example.amazonaws.com"), new byte[0]);
         AwsCredentials credentials = AwsCredentials.of(ACCESS_KEY_ID, SECRET_ACCESS_KEY);
 
@@ -161,7 +161,7 @@ class AwsV4SignerTest {
      */
     @Test
     void takesTheScopeDateFromTheSameInstantAsTheDateHeader() {
-        AwsHttpRequest request = request("GET", URI.create("https://example.amazonaws.com/"),
+        TransportRequest request = request("GET", URI.create("https://example.amazonaws.com/"),
                 Map.of("Host", "example.amazonaws.com"), new byte[0]);
 
         Map<String, String> signed = new AwsV4Signer("us-east-1", "service").sign(request,
@@ -183,7 +183,7 @@ class AwsV4SignerTest {
      */
     @Test
     void ordersQueryParametersByNameThenValue() {
-        AwsHttpRequest request = request("GET", URI.create("https://example.amazonaws.com/?a=1&a-c=3&a.b=2"),
+        TransportRequest request = request("GET", URI.create("https://example.amazonaws.com/?a=1&a-c=3&a.b=2"),
                 Map.of("Host", "example.amazonaws.com"), new byte[0]);
 
         Map<String, String> signed = new AwsV4Signer("us-east-1", "service")
@@ -202,7 +202,7 @@ class AwsV4SignerTest {
      */
     @Test
     void treatsAPlusInTheQueryAsALiteralPlus() {
-        AwsHttpRequest request = request("GET", URI.create("https://example.amazonaws.com/?a=1%2B2&b=x%2By"),
+        TransportRequest request = request("GET", URI.create("https://example.amazonaws.com/?a=1%2B2&b=x%2By"),
                 Map.of("Host", "example.amazonaws.com"), new byte[0]);
 
         Map<String, String> signed = new AwsV4Signer("us-east-1", "service")
@@ -273,7 +273,7 @@ class AwsV4SignerTest {
         return authorization.substring(authorization.indexOf("Signature=") + "Signature=".length());
     }
 
-    private static AwsHttpRequest request(String method, URI uri, Map<String, String> headers, byte[] body) {
-        return new AwsHttpRequest(method, uri, headers, body, 1000, 1000);
+    private static TransportRequest request(String method, URI uri, Map<String, String> headers, byte[] body) {
+        return new TransportRequest(method, uri, headers, body, 1000, 1000);
     }
 }

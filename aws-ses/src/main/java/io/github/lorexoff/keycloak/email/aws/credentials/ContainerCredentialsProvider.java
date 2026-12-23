@@ -29,9 +29,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpRequest;
-import io.github.lorexoff.keycloak.email.aws.AwsHttpResponse;
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.TransportRequest;
+import io.github.lorexoff.keycloak.email.aws.TransportResponse;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 import org.keycloak.util.JsonSerialization;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -95,7 +95,7 @@ public final class ContainerCredentialsProvider implements AwsCredentialsProvide
     }
 
     @Override
-    public AwsCredentials resolve(AwsHttpTransport transport) throws AwsCredentialsException {
+    public AwsCredentials resolve(HttpTransport transport) throws AwsCredentialsException {
         URI endpoint = endpoint();
         if (endpoint == null) {
             return null;
@@ -112,9 +112,9 @@ public final class ContainerCredentialsProvider implements AwsCredentialsProvide
 
         logger.debugf("Fetching AWS credentials from the container credential endpoint at %s", endpoint.getHost());
 
-        AwsHttpResponse response;
+        TransportResponse response;
         try {
-            response = transport.exchange(AwsHttpRequest.get(endpoint, headers, TIMEOUT_MILLIS, TIMEOUT_MILLIS));
+            response = transport.exchange(TransportRequest.get(endpoint, headers, TIMEOUT_MILLIS, TIMEOUT_MILLIS));
         } catch (IOException e) {
             throw new AwsCredentialsException("Container credential endpoint " + endpoint.getHost()
                     + " is not reachable", e);
@@ -220,7 +220,7 @@ public final class ContainerCredentialsProvider implements AwsCredentialsProvide
         return token;
     }
 
-    private static AwsCredentials parse(AwsHttpResponse response, String host) throws AwsCredentialsException {
+    private static AwsCredentials parse(TransportResponse response, String host) throws AwsCredentialsException {
         JsonNode body;
         try {
             body = JsonSerialization.mapper.readTree(response.body());

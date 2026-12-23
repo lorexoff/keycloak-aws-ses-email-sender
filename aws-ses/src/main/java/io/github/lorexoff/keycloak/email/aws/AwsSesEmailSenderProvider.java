@@ -55,10 +55,10 @@ public class AwsSesEmailSenderProvider implements EmailSenderProvider {
 
     private final AwsSesConfig sesConfig;
     private final SesClient client;
-    private final AwsHttpTransport transport;
+    private final HttpTransport transport;
     private final Clock clock;
 
-    AwsSesEmailSenderProvider(AwsSesConfig sesConfig, SesClient client, AwsHttpTransport transport, Clock clock) {
+    AwsSesEmailSenderProvider(AwsSesConfig sesConfig, SesClient client, HttpTransport transport, Clock clock) {
         this.sesConfig = sesConfig;
         this.client = client;
         this.transport = transport;
@@ -78,11 +78,12 @@ public class AwsSesEmailSenderProvider implements EmailSenderProvider {
     @Override
     public void send(Map<String, String> config, String address, String subject, String textBody, String htmlBody)
             throws EmailException {
-        SesRawMessage message = SesRawMessage.compose(config, address, subject, textBody, htmlBody);
+        ComposedMessage message = ComposedMessage.compose(AwsSesConfig.SERVICE_NAME, config, address, subject,
+                textBody, htmlBody);
 
         String messageId = client.sendEmail(transport, message, feedbackForwardingAddress(config),
-                timeout(config.get("connectionTimeout"), sesConfig.connectTimeoutMillis()),
-                timeout(config.get("timeout"), sesConfig.readTimeoutMillis()),
+                RealmTimeouts.millis(config.get("connectionTimeout"), sesConfig.connectTimeoutMillis()),
+                RealmTimeouts.millis(config.get("timeout"), sesConfig.readTimeoutMillis()),
                 clock.instant());
 
         // No recipient address in the log line: a Keycloak server logs at DEBUG in plenty of
@@ -106,12 +107,12 @@ public class AwsSesEmailSenderProvider implements EmailSenderProvider {
      * request path, and an SES deployment legitimately has no host, port, user or password to verify.
      */
     public void validate(Map<String, String> config) throws EmailException {
-        SesRawMessage.requireSendableAddress(config.get("from"), "sender");
+        EmailAddresses.requireSendable(AwsSesConfig.SERVICE_NAME, config.get("from"), "sender");
         if (isNotBlank(config.get("replyTo"))) {
-            SesRawMessage.requireSendableAddress(config.get("replyTo"), "reply-to");
+            EmailAddresses.requireSendable(AwsSesConfig.SERVICE_NAME, config.get("replyTo"), "reply-to");
         }
         if (isNotBlank(config.get("envelopeFrom"))) {
-            SesRawMessage.requireSendableAddress(config.get("envelopeFrom"), "envelope-from");
+            EmailAddresses.requireSendable(AwsSesConfig.SERVICE_NAME, config.get("envelopeFrom"), "envelope-from");
         }
     }
 
@@ -128,7 +129,7 @@ public class AwsSesEmailSenderProvider implements EmailSenderProvider {
         // Validated and converted like every other address rather than passed through: validate() is
         // not called at all on servers older than 26.2.8, so this is the only check an internationalised
         // or malformed envelope-from gets before it reaches AWS.
-        String sendable = SesRawMessage.requireSendableAddress(envelopeFrom, "envelope-from");
+        String sendable = EmailAddresses.requireSendable(AwsSesConfig.SERVICE_NAME, envelopeFrom, "envelope-from");
         if (ENVELOPE_FROM_WARNING_EMITTED.compareAndSet(false, true)) {
             logger.warn("The realm sets an envelope-from address, which Amazon SES honours only for bounce and"
                     + " complaint routing: the SMTP envelope sender is fixed by the sending identity's MAIL FROM"
@@ -136,21 +137,5 @@ public class AwsSesEmailSenderProvider implements EmailSenderProvider {
                     + " itself be a verified SES identity or SES will refuse the message.");
         }
         return sendable;
-    }
-
-    /**
-     * Realm-level timeouts win over the server-wide ones, mirroring the SMTP sender, so an
-     * administrator who has already tuned the realm's mail timeouts keeps them after the switch.
-     */
-    private static int timeout(String realmValue, int fallback) {
-        if (realmValue == null || realmValue.isBlank()) {
-            return fallback;
-        }
-        try {
-            int parsed = Integer.parseInt(realmValue.trim());
-            return parsed > 0 ? parsed : fallback;
-        } catch (NumberFormatException e) {
-            return fallback;
-        }
     }
 }

@@ -33,21 +33,21 @@ import org.apache.http.entity.ByteArrayEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
 
 /**
- * Runs an {@link AwsHttpRequest} on Keycloak's shared HTTP client, so SES and the AWS credential
- * endpoints inherit the server's outbound HTTP configuration — truststore, proxy mappings,
- * connection pool — instead of opening a second, differently-configured stack alongside it.
+ * Runs an {@link TransportRequest} on Keycloak's shared HTTP client, so a service's API
+ * inherits the server's outbound HTTP configuration — truststore, proxy mappings, connection pool —
+ * instead of opening a second, differently-configured stack alongside it.
  * <p>
  * Two things are overridden per request, and both matter. Timeouts: the shared client's defaults
  * leave connect and connection-request unbounded, which on a blackholed route would hold a Keycloak
  * transaction open until the operating system gives up on the TCP handshake. And redirects: a
- * redirect would replay a SigV4-signed request against a host the signature does not cover, so the
- * only useful outcome is a clear failure.
+ * redirect would replay the request, and the credential in it, against a host the caller did not name,
+ * so the only useful outcome is a clear failure.
  * <p>
  * Note that Apache's per-request configuration <em>replaces</em> the client's rather than merging
  * with it, which is why all three timeouts are set together — setting one alone silently reverts the
  * other two to "infinite".
  */
-final class KeycloakHttpTransport implements AwsHttpTransport {
+final class KeycloakHttpTransport implements HttpTransport {
 
     private final CloseableHttpClient httpClient;
 
@@ -56,7 +56,7 @@ final class KeycloakHttpTransport implements AwsHttpTransport {
     }
 
     @Override
-    public AwsHttpResponse exchange(AwsHttpRequest request) throws IOException {
+    public TransportResponse exchange(TransportRequest request) throws IOException {
         HttpRequestBase httpRequest = build(request);
         httpRequest.setConfig(RequestConfig.custom()
                 .setConnectTimeout(request.connectTimeoutMillis())
@@ -71,7 +71,7 @@ final class KeycloakHttpTransport implements AwsHttpTransport {
 
         try (CloseableHttpResponse response = httpClient.execute(httpRequest)) {
             HttpEntity entity = response.getEntity();
-            return new AwsHttpResponse(response.getStatusLine().getStatusCode(), headersOf(response),
+            return new TransportResponse(response.getStatusLine().getStatusCode(), headersOf(response),
                     HttpBodies.readBounded(entity == null ? null : entity.getContent()));
         } finally {
             // Releases the pooled connection if the exchange was abandoned mid-flight; a no-op on the
@@ -81,7 +81,7 @@ final class KeycloakHttpTransport implements AwsHttpTransport {
         }
     }
 
-    private static HttpRequestBase build(AwsHttpRequest request) {
+    private static HttpRequestBase build(TransportRequest request) {
         String uri = request.uri().toString();
         switch (request.method()) {
             case "GET":
@@ -95,7 +95,7 @@ final class KeycloakHttpTransport implements AwsHttpTransport {
         }
     }
 
-    private static HttpRequestBase withBody(HttpEntityEnclosingRequestBase httpRequest, AwsHttpRequest request) {
+    private static HttpRequestBase withBody(HttpEntityEnclosingRequestBase httpRequest, TransportRequest request) {
         byte[] body = request.body();
         if (body.length > 0) {
             // The single-argument constructor attaches no Content-Type of its own, leaving the one

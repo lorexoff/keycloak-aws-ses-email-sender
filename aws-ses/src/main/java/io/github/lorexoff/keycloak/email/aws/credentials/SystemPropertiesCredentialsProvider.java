@@ -16,7 +16,7 @@
 
 package io.github.lorexoff.keycloak.email.aws.credentials;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 
 /**
  * Credentials from the JVM system properties {@code aws.accessKeyId}, {@code aws.secretAccessKey}
@@ -44,7 +44,7 @@ public final class SystemPropertiesCredentialsProvider implements AwsCredentials
     }
 
     @Override
-    public AwsCredentials resolve(AwsHttpTransport transport) throws AwsCredentialsException {
+    public AwsCredentials resolve(HttpTransport transport) throws AwsCredentialsException {
         String accessKeyId = environment.property(ACCESS_KEY_ID);
         String secretAccessKey = environment.property(SECRET_ACCESS_KEY);
         if (accessKeyId == null && secretAccessKey == null) {

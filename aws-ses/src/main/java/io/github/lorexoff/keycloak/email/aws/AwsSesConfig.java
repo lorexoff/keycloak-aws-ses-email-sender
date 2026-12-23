@@ -40,6 +40,9 @@ import io.github.lorexoff.keycloak.email.aws.credentials.AwsEnvironment;
  */
 public final class AwsSesConfig {
 
+    /** What the shared code calls this service in the errors an administrator reads. */
+    static final String SERVICE_NAME = "Amazon SES";
+
     /**
      * SES answers on {@code email.<region>.amazonaws.com} but signs as {@code ses}. The two are not
      * interchangeable and the hostname is not the source of the signing name.

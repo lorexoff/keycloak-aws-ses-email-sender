@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.StringJoiner;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 
 import org.jboss.logging.Logger;
 
@@ -75,7 +75,7 @@ public final class AwsCredentialsProviderChain {
      * @param transport       the server's own HTTP client, used for the sources that talk to AWS
      * @param directTransport a proxy-free client, used for the sources that answer on this machine
      */
-    public AwsCredentials resolve(AwsHttpTransport transport, AwsHttpTransport directTransport, Instant now)
+    public AwsCredentials resolve(HttpTransport transport, HttpTransport directTransport, Instant now)
             throws AwsCredentialsException {
         AwsCredentials current = cached;
         if (current != null && !current.isExpired(now, REFRESH_WINDOW)) {
@@ -99,7 +99,7 @@ public final class AwsCredentialsProviderChain {
         }
     }
 
-    private AwsCredentials resolveFromSources(AwsHttpTransport transport, AwsHttpTransport directTransport)
+    private AwsCredentials resolveFromSources(HttpTransport transport, HttpTransport directTransport)
             throws AwsCredentialsException {
         StringJoiner attempted = new StringJoiner(", ");
         for (AwsCredentialsProvider provider : providers) {

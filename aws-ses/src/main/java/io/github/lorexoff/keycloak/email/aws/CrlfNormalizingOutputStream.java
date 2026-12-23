@@ -27,8 +27,8 @@ import java.io.OutputStream;
  * This is not cosmetic. {@link jakarta.mail.internet.MimeMessage#writeTo} copies the bytes of a
  * {@code 7bit} body part verbatim, so the line endings of a Keycloak FreeMarker template survive as
  * bare LF. Over SMTP that never mattered, because the mail implementation wraps the socket in a
- * CRLF-translating stream before the message reaches the server; when the same bytes are base64'd
- * into an SES {@code Content.Raw} payload nothing performs that translation, and the result is a
+ * CRLF-translating stream before the message reaches the server; when the same bytes are
+ * handed to a service's API as a raw message nothing performs that translation, and the result is a
  * message that violates RFC 5322 line-ending rules — with DKIM signing computed over it.
  */
 final class CrlfNormalizingOutputStream extends FilterOutputStream {
@@ -43,7 +43,7 @@ final class CrlfNormalizingOutputStream extends FilterOutputStream {
     public void write(int b) throws IOException {
         // The same translation the mail implementation applies on the SMTP socket: a bare CR, a bare
         // LF and a CRLF pair all end the line as CRLF. Reproducing it exactly is the point — the
-        // bytes SES receives have to be the bytes the SMTP transport would have sent.
+        // bytes the service receives have to be the bytes the SMTP transport would have sent.
         if (b == '\r') {
             writeLineEnding();
         } else if (b == '\n') {

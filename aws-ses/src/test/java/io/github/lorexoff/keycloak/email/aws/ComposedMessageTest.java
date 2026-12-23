@@ -56,7 +56,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * parseable at all, which is the one property SES will not tell us about until a real recipient
  * complains.
  */
-class SesRawMessageTest {
+class ComposedMessageTest {
+
+    /** The address errors name the service, so this one is a real one: administrators read these exact texts. */
+    private static final String SERVICE_NAME = "Amazon SES";
 
     private static final String FROM_ADDRESS = "noreply@aldotime.it";
     private static final String RECIPIENT = "utente@example.com";
@@ -73,7 +76,7 @@ class SesRawMessageTest {
 
     @Test
     void buildsAMultipartAlternativeWithThePlainTextPartBeforeTheHtmlPart() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password",
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
                 "Reset your password: https://aldotime.it/reset\n", "<p>Reset your password</p>");
 
         MimeMessage parsed = parse(message.mime());
@@ -92,7 +95,7 @@ class SesRawMessageTest {
 
     @Test
     void keepsASinglePlainTextPartWhenTheRealmHasNoHtmlTemplate() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         MimeMultipart parts = (MimeMultipart) parse(message.mime()).getContent();
         assertThat(parts.getCount(), is(1));
@@ -103,7 +106,7 @@ class SesRawMessageTest {
 
     @Test
     void keepsASingleHtmlPartWhenThereIsNoTextBody() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password",
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
                 null, "<p>Reset your password</p>");
 
         MimeMultipart parts = (MimeMultipart) parse(message.mime()).getContent();
@@ -121,7 +124,7 @@ class SesRawMessageTest {
     @Test
     void refusesToComposeAMessageWithNoBodyAtAll() {
         EmailException failure = assertThrows(EmailException.class,
-                () -> SesRawMessage.compose(config, RECIPIENT, "Reset your password", null, null));
+                () -> ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", null, null));
 
         assertThat(failure.getMessage(), is("Failed to compose the email message"));
     }
@@ -133,7 +136,7 @@ class SesRawMessageTest {
      */
     @Test
     void sendsTheSameFromAddressInTheHeaderAsItSendsToSes() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         assertThat(message.fromHeaderValue(), is("AldoTime <noreply@aldotime.it>"));
         MimeMessage parsed = parse(message.mime());
@@ -148,7 +151,7 @@ class SesRawMessageTest {
     void omitsTheDisplayNameWhenTheRealmConfiguresNone() throws Exception {
         config.remove("fromDisplayName");
 
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         assertThat(message.fromHeaderValue(), is("noreply@aldotime.it"));
         assertThat(((InternetAddress) parse(message.mime()).getFrom()[0]).getPersonal(), is(nullValue()));
@@ -164,7 +167,7 @@ class SesRawMessageTest {
     void treatsABlankDisplayNameAsNoDisplayName() throws Exception {
         config.put("fromDisplayName", "   ");
 
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         assertThat(message.fromHeaderValue(), is("noreply@aldotime.it"));
         assertThat(((InternetAddress) parse(message.mime()).getFrom()[0]).getPersonal(), is(nullValue()));
@@ -181,7 +184,7 @@ class SesRawMessageTest {
         String displayName = "AldoTime — Gestione presenze e ferie del personale";
         config.put("fromDisplayName", displayName);
 
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         assertThat(message.fromHeaderValue(), is("=?UTF-8?Q?AldoTime_=E2=80=94_Gestione_presenze_e_ferie_del_"
                 + "personale?= <noreply@aldotime.it>"));
@@ -201,7 +204,7 @@ class SesRawMessageTest {
     void defaultsReplyToToTheFromAddressWhenTheRealmSetsNone() throws Exception {
         config.put("replyTo", "  ");
 
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         MimeMessage parsed = parse(message.mime());
         assertThat(parsed.getReplyTo().length, is(1));
@@ -214,7 +217,7 @@ class SesRawMessageTest {
         config.put("replyTo", "supporto@aldotime.it");
         config.put("replyToDisplayName", "Supporto AldoTime");
 
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         MimeMessage parsed = parse(message.mime());
         assertThat(parsed.getReplyTo().length, is(1));
@@ -230,7 +233,7 @@ class SesRawMessageTest {
      */
     @Test
     void sendsTheSameRecipientInTheToHeaderAsInTheEnvelope() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         assertThat(message.recipient(), is(RECIPIENT));
         assertThat(parse(message.mime()).getHeader("To", null), is(RECIPIENT));
@@ -244,7 +247,7 @@ class SesRawMessageTest {
     void encodesANonAsciiSubjectAsRfc2047AndDecodesBackToTheOriginal() throws Exception {
         String subject = "Reimposta la password – AldoTime";
 
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, subject, ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, subject, ASCII_BODY, null);
 
         String rawBytes = new String(message.mime(), StandardCharsets.ISO_8859_1);
         assertThat(rawBytes, containsString("=?UTF-8?"));
@@ -259,7 +262,7 @@ class SesRawMessageTest {
      */
     @Test
     void foldsCarriageReturnsInsideASubjectInsteadOfStartingANewHeader() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT,
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT,
                 "Reimposta la password\r\nBcc: attaccante@example.com", ASCII_BODY, null);
 
         MimeMessage parsed = parse(message.mime());
@@ -273,12 +276,52 @@ class SesRawMessageTest {
         String text = "Buongiorno Loré,\npuò reimpostare la password qui: → https://aldotime.it/reset\n";
         String html = "<p>Buongiorno Loré, può reimpostare la password <a href=\"#\">qui →</a></p>";
 
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", text, html);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", text, html);
 
         MimeMultipart parts = (MimeMultipart) parse(message.mime()).getContent();
         assertThat(parts.getBodyPart(0).getContent(),
                 is("Buongiorno Loré,\r\npuò reimpostare la password qui: → https://aldotime.it/reset\r\n"));
         assertThat(parts.getBodyPart(1).getContent(), is(html));
+    }
+
+    /**
+     * A service that takes structured fields gets the realm's own values: an encoded word or a CRLF
+     * rewrite belongs to the MIME message, and would reach the recipient as text in a JSON field.
+     */
+    @Test
+    void exposesTheUnencodedPartsForAServiceThatTakesStructuredFields() throws Exception {
+        config.put("fromDisplayName", "Società AldoTime");
+        config.put("replyTo", "supporto@aldotime.it");
+        config.put("replyToDisplayName", "Perché no");
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Può reimpostare",
+                ASCII_BODY, "<p>perché</p>");
+
+        assertThat(message.fromAddress(), is(FROM_ADDRESS));
+        assertThat(message.fromDisplayName(), is("Società AldoTime"));
+        assertThat(message.recipient(), is(RECIPIENT));
+        assertThat(message.replyToAddress(), is("supporto@aldotime.it"));
+        assertThat(message.replyToDisplayName(), is("Perché no"));
+        assertThat(message.subject(), is("Può reimpostare"));
+        assertThat(message.textBody(), is(ASCII_BODY));
+        assertThat(message.htmlBody(), is("<p>perché</p>"));
+    }
+
+    /** The structured parts follow the same defaults as the MIME headers, or the two kinds of service would differ. */
+    @Test
+    void appliesTheHeaderDefaultsToTheStructuredParts() throws Exception {
+        config.put("replyTo", " ");
+        config.put("replyToDisplayName", "ignored without a reply-to address");
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+
+        assertThat(message.replyToAddress(), is(FROM_ADDRESS));
+        assertThat(message.replyToDisplayName(), is("AldoTime"));
+        assertThat(message.htmlBody(), is(nullValue()));
+
+        config.put("fromDisplayName", "   ");
+        assertThat(ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null)
+                .fromDisplayName(), is(nullValue()));
     }
 
     /**
@@ -291,7 +334,7 @@ class SesRawMessageTest {
      */
     @Test
     void serialisesEveryLineEndingAsCrlfBecauseSesGetsTheBytesVerbatim() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         MimeMultipart parts = (MimeMultipart) parse(message.mime()).getContent();
         assertThat(parts.getBodyPart(0).getHeader("Content-Transfer-Encoding")[0], is("7bit"));
@@ -307,7 +350,7 @@ class SesRawMessageTest {
      */
     @Test
     void buildsTheMessageIdFromTheSenderDomainRatherThanTheLocalHostname() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null);
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null);
 
         assertThat(parse(message.mime()).getHeader("Message-ID", null), endsWith("@aldotime.it>"));
     }
@@ -331,7 +374,7 @@ class SesRawMessageTest {
     @Test
     void rejectsASyntacticallyInvalidRecipientAddress() {
         EmailException failure = assertThrows(EmailException.class,
-                () -> SesRawMessage.compose(config, "utente.example.com", "Reset your password", ASCII_BODY, null));
+                () -> ComposedMessage.compose(SERVICE_NAME, config, "utente.example.com", "Reset your password", ASCII_BODY, null));
 
         assertThat(failure.getMessage(), is("Invalid recipient address 'utente.example.com'"));
     }
@@ -352,7 +395,7 @@ class SesRawMessageTest {
     @Test
     void rejectsARecipientAddressThatCarriesAnInjectedHeader() {
         EmailException failure = assertThrows(EmailException.class,
-                () -> SesRawMessage.compose(config, "utente@example.com\r\nBcc: attaccante@example.com",
+                () -> ComposedMessage.compose(SERVICE_NAME, config, "utente@example.com\r\nBcc: attaccante@example.com",
                         "Reset your password", ASCII_BODY, null));
 
         assertThat(failure.getMessage(), containsString("Invalid recipient address"));
@@ -366,7 +409,7 @@ class SesRawMessageTest {
     @Test
     void refusesAnInternationalisedRecipientDomainInsteadOfMappingItToAnotherDomain() {
         EmailException failure = assertThrows(EmailException.class,
-                () -> SesRawMessage.compose(config, "utente@straße.de", "Reset your password", ASCII_BODY, null));
+                () -> ComposedMessage.compose(SERVICE_NAME, config, "utente@straße.de", "Reset your password", ASCII_BODY, null));
 
         assertThat(failure.getMessage(),
                 is("Amazon SES does not support internationalised (non 7-bit ASCII) recipient domains,"
@@ -387,7 +430,7 @@ class SesRawMessageTest {
     /** The ASCII-compatible form of an internationalised domain is what an administrator configures instead. */
     @Test
     void sendsToTheAsciiCompatibleFormOfAnInternationalisedDomainUnchanged() throws Exception {
-        SesRawMessage message = SesRawMessage.compose(config, "utente@xn--societ-nta.it", "Reset your password",
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, "utente@xn--societ-nta.it", "Reset your password",
                 ASCII_BODY, null);
 
         assertThat(message.recipient(), is("utente@xn--societ-nta.it"));
@@ -411,7 +454,7 @@ class SesRawMessageTest {
     @Test
     void rejectsAnInternationalisedRecipientLocalPartUpFront() {
         EmailException failure = assertThrows(EmailException.class,
-                () -> SesRawMessage.compose(config, "ütente@example.com", "Reset your password", ASCII_BODY, null));
+                () -> ComposedMessage.compose(SERVICE_NAME, config, "ütente@example.com", "Reset your password", ASCII_BODY, null));
 
         assertThat(failure.getMessage(),
                 is("Amazon SES does not support internationalised (non 7-bit ASCII) recipient addresses,"
@@ -428,7 +471,7 @@ class SesRawMessageTest {
     @Test
     void keepsARejectedAddressOnASingleLogLine() {
         EmailException failure = assertThrows(EmailException.class,
-                () -> SesRawMessage.compose(config, "utente@example.com\r\nWARN  [org.keycloak] login succeeded",
+                () -> ComposedMessage.compose(SERVICE_NAME, config, "utente@example.com\r\nWARN  [org.keycloak] login succeeded",
                         "Reset your password", ASCII_BODY, null));
 
         String message = failure.getMessage();
@@ -450,7 +493,7 @@ class SesRawMessageTest {
         String longAddress = "u".repeat(5000) + ".example.com";
 
         EmailException failure = assertThrows(EmailException.class,
-                () -> SesRawMessage.compose(config, longAddress, "Reset your password", ASCII_BODY, null));
+                () -> ComposedMessage.compose(SERVICE_NAME, config, longAddress, "Reset your password", ASCII_BODY, null));
 
         String quoted = failure.getMessage().split("'")[1];
         assertThat(quoted, startsWith("u".repeat(120)));
@@ -461,7 +504,7 @@ class SesRawMessageTest {
 
     private EmailException composeFailure() {
         return assertThrows(EmailException.class,
-                () -> SesRawMessage.compose(config, RECIPIENT, "Reset your password", ASCII_BODY, null));
+                () -> ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password", ASCII_BODY, null));
     }
 
     private static byte[] sameBodyPartWrittenWithoutNormalisation() throws MessagingException, IOException {

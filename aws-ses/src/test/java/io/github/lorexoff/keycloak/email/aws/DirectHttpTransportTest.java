@@ -86,7 +86,7 @@ class DirectHttpTransportTest {
             }
         });
 
-        AwsHttpResponse response = new DirectHttpTransport().exchange(AwsHttpRequest.get(
+        TransportResponse response = new DirectHttpTransport().exchange(TransportRequest.get(
                 URI.create(baseUrl + "/v2/credentials"), Map.of("Authorization", "Bearer secret"), 1000, 1000));
 
         assertThat(received.get(":method"), is("GET"));
@@ -110,9 +110,9 @@ class DirectHttpTransportTest {
             }
         });
 
-        AwsHttpResponse response = new DirectHttpTransport().exchange(new AwsHttpRequest("PUT",
+        TransportResponse response = new DirectHttpTransport().exchange(new TransportRequest("PUT",
                 URI.create(baseUrl + "/latest/api/token"),
-                Map.of("X-aws-ec2-metadata-token-ttl-seconds", "21600"), AwsHttpRequest.NO_BODY, 1000, 1000));
+                Map.of("X-aws-ec2-metadata-token-ttl-seconds", "21600"), TransportRequest.NO_BODY, 1000, 1000));
 
         assertThat(received.get(":method"), is("PUT"));
         assertThat(received.get("ttl"), is("21600"));
@@ -131,8 +131,8 @@ class DirectHttpTransportTest {
             exchange.close();
         });
 
-        AwsHttpResponse response = new DirectHttpTransport()
-                .exchange(AwsHttpRequest.get(URI.create(baseUrl + "/moved"), Map.of(), 1000, 1000));
+        TransportResponse response = new DirectHttpTransport()
+                .exchange(TransportRequest.get(URI.create(baseUrl + "/moved"), Map.of(), 1000, 1000));
 
         assertThat(response.status(), is(302));
         assertThat(response.header("Location"), is("http://example.com/elsewhere"));
@@ -154,7 +154,7 @@ class DirectHttpTransportTest {
 
         IOException failure = org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
                 () -> new DirectHttpTransport()
-                        .exchange(AwsHttpRequest.get(URI.create(baseUrl + "/flood"), Map.of(), 1000, 5000)));
+                        .exchange(TransportRequest.get(URI.create(baseUrl + "/flood"), Map.of(), 1000, 5000)));
 
         assertThat(failure.getMessage(), containsString("Response body exceeded 1048576 bytes"));
     }
@@ -179,7 +179,7 @@ class DirectHttpTransportTest {
         long startedAt = System.nanoTime();
         org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
                 () -> new DirectHttpTransport()
-                        .exchange(AwsHttpRequest.get(URI.create(baseUrl + "/stall"), Map.of(), 1000, 500)));
+                        .exchange(TransportRequest.get(URI.create(baseUrl + "/stall"), Map.of(), 1000, 500)));
 
         assertThat(Duration.ofNanos(System.nanoTime() - startedAt).toMillis() < 2500, is(true));
     }
@@ -191,8 +191,8 @@ class DirectHttpTransportTest {
             exchange.close();
         });
 
-        AwsHttpResponse response = new DirectHttpTransport()
-                .exchange(AwsHttpRequest.get(URI.create(baseUrl + "/empty"), Map.of(), 1000, 1000));
+        TransportResponse response = new DirectHttpTransport()
+                .exchange(TransportRequest.get(URI.create(baseUrl + "/empty"), Map.of(), 1000, 1000));
 
         assertThat(response.status(), is(204));
         assertThat(response.bodyAsString(), is(""));

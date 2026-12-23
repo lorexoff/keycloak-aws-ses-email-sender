@@ -21,7 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpRequest;
+import io.github.lorexoff.keycloak.email.aws.TransportRequest;
 import io.github.lorexoff.keycloak.email.aws.FakeTransport;
 import io.github.lorexoff.keycloak.email.aws.TestEnvironment;
 
@@ -91,7 +91,7 @@ class WebIdentityTokenCredentialsProviderTest {
         AwsCredentials credentials = new WebIdentityTokenCredentialsProvider(
                 configured().with("AWS_REGION", "eu-south-1")).resolve(transport);
 
-        AwsHttpRequest request = transport.lastRequest();
+        TransportRequest request = transport.lastRequest();
         assertThat(request.method(), is("POST"));
         assertThat(request.uri().toString(), is("https://sts.eu-south-1.amazonaws.com/"));
         assertThat(request.headers().get("Content-Type"), containsString("application/x-www-form-urlencoded"));

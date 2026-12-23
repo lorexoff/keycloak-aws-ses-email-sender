@@ -22,16 +22,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The response of an {@link AwsHttpTransport} exchange.
+ * The response of an {@link HttpTransport} exchange.
  *
  * @param status  HTTP status code
- * @param headers response headers; look them up through {@link #header(String)}, never directly —
- *                AWS documents {@code x-amzn-ErrorType} in one casing and sends another
+ * @param headers response headers; look them up through {@link #header(String)}, never directly:
+ *                services do not always send the casing they document
  * @param body    response body, empty when there is none
  */
-public record AwsHttpResponse(int status, Map<String, String> headers, byte[] body) {
+public record TransportResponse(int status, Map<String, String> headers, byte[] body) {
 
-    public AwsHttpResponse {
+    public TransportResponse {
         headers = Collections.unmodifiableMap(new LinkedHashMap<>(headers));
         body = body == null ? new byte[0] : body.clone();
     }
@@ -49,7 +49,7 @@ public record AwsHttpResponse(int status, Map<String, String> headers, byte[] bo
         return status >= 200 && status < 300;
     }
 
-    /** Case-insensitive header lookup, as HTTP requires and AWS's own casing demands. */
+    /** Case-insensitive header lookup, as HTTP requires. */
     public String header(String name) {
         for (Map.Entry<String, String> entry : headers.entrySet()) {
             if (entry.getKey().equalsIgnoreCase(name)) {

@@ -21,7 +21,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 import io.github.lorexoff.keycloak.email.aws.FakeTransport;
 import io.github.lorexoff.keycloak.email.aws.TestEnvironment;
 
@@ -189,7 +189,7 @@ class AwsCredentialsProviderChainTest {
         private final String name;
         private final boolean direct;
 
-        private AwsHttpTransport transportSeen;
+        private HttpTransport transportSeen;
 
         private RecordingSource(String name, boolean direct) {
             this.name = name;
@@ -197,7 +197,7 @@ class AwsCredentialsProviderChainTest {
         }
 
         @Override
-        public AwsCredentials resolve(AwsHttpTransport transport) {
+        public AwsCredentials resolve(HttpTransport transport) {
             transportSeen = transport;
             return AwsCredentials.of("AKIAEXAMPLE", "secret");
         }
@@ -285,7 +285,7 @@ class AwsCredentialsProviderChainTest {
         }
 
         @Override
-        public AwsCredentials resolve(AwsHttpTransport transport) {
+        public AwsCredentials resolve(HttpTransport transport) {
             resolveCount++;
             return credentials;
         }
@@ -310,7 +310,7 @@ class AwsCredentialsProviderChainTest {
         }
 
         @Override
-        public AwsCredentials resolve(AwsHttpTransport transport) throws AwsCredentialsException {
+        public AwsCredentials resolve(HttpTransport transport) throws AwsCredentialsException {
             throw new AwsCredentialsException(name + " is configured but unreadable");
         }
 

@@ -33,9 +33,9 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpRequest;
-import io.github.lorexoff.keycloak.email.aws.AwsHttpResponse;
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.TransportRequest;
+import io.github.lorexoff.keycloak.email.aws.TransportResponse;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 import io.github.lorexoff.keycloak.email.aws.AwsRegion;
 
 import org.jboss.logging.Logger;
@@ -124,7 +124,7 @@ public final class WebIdentityTokenCredentialsProvider implements AwsCredentials
     }
 
     @Override
-    public AwsCredentials resolve(AwsHttpTransport transport) throws AwsCredentialsException {
+    public AwsCredentials resolve(HttpTransport transport) throws AwsCredentialsException {
         String tokenFile = environment.setting(TOKEN_FILE_PROPERTY, TOKEN_FILE_VARIABLE);
         String roleArn = environment.setting(ROLE_ARN_PROPERTY, ROLE_ARN_VARIABLE);
         if (tokenFile == null || roleArn == null) {
@@ -142,12 +142,12 @@ public final class WebIdentityTokenCredentialsProvider implements AwsCredentials
                 + "&WebIdentityToken=" + formEncode(token);
 
         URI endpoint = stsEndpoint();
-        AwsHttpRequest request = new AwsHttpRequest("POST", endpoint,
+        TransportRequest request = new TransportRequest("POST", endpoint,
                 Map.of("Content-Type", "application/x-www-form-urlencoded; charset=utf-8"),
                 body.getBytes(StandardCharsets.UTF_8), CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS);
 
         logger.debugf("Assuming %s at %s with the web identity token from %s", roleArn, endpoint, tokenFile);
-        AwsHttpResponse response;
+        TransportResponse response;
         try {
             response = transport.exchange(request);
         } catch (IOException e) {
@@ -223,7 +223,7 @@ public final class WebIdentityTokenCredentialsProvider implements AwsCredentials
      * The HTTP status and the STS error code, and deliberately nothing more: an AWS error body can
      * quote the request that produced it back at you, and that request carries the web identity token.
      */
-    private static String failureMessage(String roleArn, AwsHttpResponse response) {
+    private static String failureMessage(String roleArn, TransportResponse response) {
         String code = errorCode(response.body());
         return "STS refused AssumeRoleWithWebIdentity for " + roleArn + " with HTTP " + response.status()
                 + (code == null ? "" : " (" + code + ")");

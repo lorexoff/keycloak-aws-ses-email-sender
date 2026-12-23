@@ -16,7 +16,7 @@
 
 package io.github.lorexoff.keycloak.email.aws.credentials;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 
 /**
  * One source of AWS credentials — an environment variable pair, a role attached to the compute the
@@ -35,7 +35,7 @@ public interface AwsCredentialsProvider {
      * @return the credentials, or {@code null} when this source is not configured in this environment
      * @throws AwsCredentialsException when the source is configured but cannot be used
      */
-    AwsCredentials resolve(AwsHttpTransport transport) throws AwsCredentialsException;
+    AwsCredentials resolve(HttpTransport transport) throws AwsCredentialsException;
 
     /** Short human-readable name, used in log lines and in the "no credentials" error message. */
     String name();

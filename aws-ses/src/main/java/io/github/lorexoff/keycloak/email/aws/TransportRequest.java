@@ -25,30 +25,30 @@ import java.util.Map;
 /**
  * One outbound HTTP call, described in full before it is executed.
  * <p>
- * The request is a value object on purpose: SigV4 signs a byte-exact rendering of method, URI,
- * headers and body, so the bytes that are signed and the bytes that reach the socket must come from
- * the same immutable object. Anything that lets a layer below add or rewrite a signed header
- * invalidates the signature.
+ * The request is a value object on purpose: a service that authenticates by signature (AWS SigV4) signs
+ * a byte-exact rendering of method, URI, headers and body, so the bytes that are signed and the bytes
+ * that reach the socket must come from the same immutable object. Anything that lets a layer below add
+ * or rewrite a signed header invalidates the signature.
  *
  * @param method               HTTP method, uppercase
- * @param uri                  absolute request URI; must carry no query string for SES
+ * @param uri                  absolute request URI
  * @param headers              headers to place on the request, insertion-ordered
  * @param body                 request body, empty (never {@code null}) for bodyless requests
  * @param connectTimeoutMillis TCP connect timeout
  * @param readTimeoutMillis    socket read timeout
  */
-public record AwsHttpRequest(String method, URI uri, Map<String, String> headers, byte[] body,
+public record TransportRequest(String method, URI uri, Map<String, String> headers, byte[] body,
                              int connectTimeoutMillis, int readTimeoutMillis) {
 
     public static final byte[] NO_BODY = new byte[0];
 
-    public AwsHttpRequest {
+    public TransportRequest {
         headers = Collections.unmodifiableMap(new LinkedHashMap<>(headers));
         body = body == null ? NO_BODY : body.clone();
     }
 
-    public static AwsHttpRequest get(URI uri, Map<String, String> headers, int connectTimeoutMillis, int readTimeoutMillis) {
-        return new AwsHttpRequest("GET", uri, headers, NO_BODY, connectTimeoutMillis, readTimeoutMillis);
+    public static TransportRequest get(URI uri, Map<String, String> headers, int connectTimeoutMillis, int readTimeoutMillis) {
+        return new TransportRequest("GET", uri, headers, NO_BODY, connectTimeoutMillis, readTimeoutMillis);
     }
 
     @Override
@@ -56,14 +56,13 @@ public record AwsHttpRequest(String method, URI uri, Map<String, String> headers
         return body.clone();
     }
 
-    /** The body as text, for the JSON/XML responses of the credential endpoints. */
     public String bodyAsString() {
         return new String(body, StandardCharsets.UTF_8);
     }
 
-    public AwsHttpRequest withHeaders(Map<String, String> additional) {
+    public TransportRequest withHeaders(Map<String, String> additional) {
         Map<String, String> merged = new LinkedHashMap<>(headers);
         merged.putAll(additional);
-        return new AwsHttpRequest(method, uri, merged, body, connectTimeoutMillis, readTimeoutMillis);
+        return new TransportRequest(method, uri, merged, body, connectTimeoutMillis, readTimeoutMillis);
     }
 }

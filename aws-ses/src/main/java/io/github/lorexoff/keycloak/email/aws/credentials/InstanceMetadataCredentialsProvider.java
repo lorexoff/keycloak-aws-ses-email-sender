@@ -25,9 +25,9 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpRequest;
-import io.github.lorexoff.keycloak.email.aws.AwsHttpResponse;
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.TransportRequest;
+import io.github.lorexoff.keycloak.email.aws.TransportResponse;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 import org.keycloak.util.JsonSerialization;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -86,7 +86,7 @@ public final class InstanceMetadataCredentialsProvider implements AwsCredentials
     }
 
     @Override
-    public AwsCredentials resolve(AwsHttpTransport transport) throws AwsCredentialsException {
+    public AwsCredentials resolve(HttpTransport transport) throws AwsCredentialsException {
         if (isDisabled()) {
             return null;
         }
@@ -162,11 +162,11 @@ public final class InstanceMetadataCredentialsProvider implements AwsCredentials
      * @return the IMDSv2 session token, or {@code null} when there is no metadata service to talk
      *         to — which is what every non-EC2 host answers, and is not a failure
      */
-    private String fetchToken(AwsHttpTransport transport, URI endpoint) {
-        AwsHttpRequest request = new AwsHttpRequest("PUT", URI.create(endpoint + TOKEN_PATH),
-                Map.of(TOKEN_TTL_HEADER, TOKEN_TTL_SECONDS), AwsHttpRequest.NO_BODY,
+    private String fetchToken(HttpTransport transport, URI endpoint) {
+        TransportRequest request = new TransportRequest("PUT", URI.create(endpoint + TOKEN_PATH),
+                Map.of(TOKEN_TTL_HEADER, TOKEN_TTL_SECONDS), TransportRequest.NO_BODY,
                 TIMEOUT_MILLIS, TIMEOUT_MILLIS);
-        AwsHttpResponse response;
+        TransportResponse response;
         try {
             response = transport.exchange(request);
         } catch (IOException e) {
@@ -187,9 +187,9 @@ public final class InstanceMetadataCredentialsProvider implements AwsCredentials
      *         here on a failure is loud, because the successful token call proved this is an EC2
      *         instance and therefore that this source <em>is</em> configured
      */
-    private String fetchRoleName(AwsHttpTransport transport, URI endpoint, String token) throws AwsCredentialsException {
+    private String fetchRoleName(HttpTransport transport, URI endpoint, String token) throws AwsCredentialsException {
         URI uri = URI.create(endpoint + SECURITY_CREDENTIALS_PATH);
-        AwsHttpResponse response = get(transport, uri, token);
+        TransportResponse response = get(transport, uri, token);
         if (response.status() == 404) {
             return null;
         }
@@ -207,10 +207,10 @@ public final class InstanceMetadataCredentialsProvider implements AwsCredentials
         return null;
     }
 
-    private AwsCredentials fetchCredentials(AwsHttpTransport transport, URI endpoint, String token, String role)
+    private AwsCredentials fetchCredentials(HttpTransport transport, URI endpoint, String token, String role)
             throws AwsCredentialsException {
         URI uri = URI.create(endpoint + SECURITY_CREDENTIALS_PATH + encodePathSegment(role));
-        AwsHttpResponse response = get(transport, uri, token);
+        TransportResponse response = get(transport, uri, token);
         if (!response.isSuccessful()) {
             throw new AwsCredentialsException("EC2 instance metadata service answered HTTP " + response.status()
                     + " for the credentials of role " + role);
@@ -251,9 +251,9 @@ public final class InstanceMetadataCredentialsProvider implements AwsCredentials
                 expiration(text(document, "Expiration"), role, accessKeyId));
     }
 
-    private AwsHttpResponse get(AwsHttpTransport transport, URI uri, String token) throws AwsCredentialsException {
+    private TransportResponse get(HttpTransport transport, URI uri, String token) throws AwsCredentialsException {
         try {
-            return transport.exchange(AwsHttpRequest.get(uri, Map.of(TOKEN_HEADER, token),
+            return transport.exchange(TransportRequest.get(uri, Map.of(TOKEN_HEADER, token),
                     TIMEOUT_MILLIS, TIMEOUT_MILLIS));
         } catch (IOException e) {
             // Only the URI goes into the message; rendering the request would print the token header.

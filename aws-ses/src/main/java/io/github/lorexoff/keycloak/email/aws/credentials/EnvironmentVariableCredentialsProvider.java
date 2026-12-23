@@ -16,7 +16,7 @@
 
 package io.github.lorexoff.keycloak.email.aws.credentials;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 
 /**
  * Credentials from {@code AWS_ACCESS_KEY_ID}, {@code AWS_SECRET_ACCESS_KEY} and the optional
@@ -44,7 +44,7 @@ public final class EnvironmentVariableCredentialsProvider implements AwsCredenti
     }
 
     @Override
-    public AwsCredentials resolve(AwsHttpTransport transport) throws AwsCredentialsException {
+    public AwsCredentials resolve(HttpTransport transport) throws AwsCredentialsException {
         String accessKeyId = environment.value(ACCESS_KEY_ID);
         String secretAccessKey = environment.value(SECRET_ACCESS_KEY);
         if (accessKeyId == null && secretAccessKey == null) {

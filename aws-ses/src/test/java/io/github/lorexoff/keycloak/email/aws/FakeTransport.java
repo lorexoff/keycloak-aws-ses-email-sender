@@ -25,20 +25,20 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * An {@link AwsHttpTransport} that answers from a queue of canned responses and records every
+ * An {@link HttpTransport} that answers from a queue of canned responses and records every
  * request it was given, so a test can assert on the exact bytes that would have reached the wire.
  */
-public final class FakeTransport implements AwsHttpTransport {
+public final class FakeTransport implements HttpTransport {
 
     private final Deque<Object> responses = new ArrayDeque<>();
-    private final List<AwsHttpRequest> requests = new ArrayList<>();
+    private final List<TransportRequest> requests = new ArrayList<>();
 
     public FakeTransport respondWith(int status, String body) {
         return respondWith(status, Map.of(), body);
     }
 
     public FakeTransport respondWith(int status, Map<String, String> headers, String body) {
-        responses.add(new AwsHttpResponse(status, headers, body.getBytes(StandardCharsets.UTF_8)));
+        responses.add(new TransportResponse(status, headers, body.getBytes(StandardCharsets.UTF_8)));
         return this;
     }
 
@@ -48,7 +48,7 @@ public final class FakeTransport implements AwsHttpTransport {
     }
 
     @Override
-    public AwsHttpResponse exchange(AwsHttpRequest request) throws IOException {
+    public TransportResponse exchange(TransportRequest request) throws IOException {
         requests.add(request);
         Object response = responses.poll();
         if (response == null) {
@@ -57,21 +57,21 @@ public final class FakeTransport implements AwsHttpTransport {
         if (response instanceof IOException failure) {
             throw failure;
         }
-        return (AwsHttpResponse) response;
+        return (TransportResponse) response;
     }
 
-    public List<AwsHttpRequest> requests() {
+    public List<TransportRequest> requests() {
         return List.copyOf(requests);
     }
 
-    public AwsHttpRequest lastRequest() {
+    public TransportRequest lastRequest() {
         if (requests.isEmpty()) {
             throw new AssertionError("No request was made");
         }
         return requests.get(requests.size() - 1);
     }
 
-    public AwsHttpRequest request(int index) {
+    public TransportRequest request(int index) {
         return requests.get(index);
     }
 

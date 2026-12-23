@@ -25,7 +25,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpTransport;
+import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 
 import org.jboss.logging.Logger;
 
@@ -74,7 +74,7 @@ public final class ProfileCredentialsProvider implements AwsCredentialsProvider 
      *         unconfigured machine
      */
     @Override
-    public AwsCredentials resolve(AwsHttpTransport transport) throws AwsCredentialsException {
+    public AwsCredentials resolve(HttpTransport transport) throws AwsCredentialsException {
         String profile = environment.setting("aws.profile", "AWS_PROFILE");
         if (profile == null) {
             profile = DEFAULT_PROFILE;

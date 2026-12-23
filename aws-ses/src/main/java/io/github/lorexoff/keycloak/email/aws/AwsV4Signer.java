@@ -99,7 +99,7 @@ public final class AwsV4Signer {
      * read exactly once — computing the {@code X-Amz-Date} header and the credential-scope date from
      * two separate reads mismatches them for the requests that straddle midnight UTC.
      */
-    public Map<String, String> sign(AwsHttpRequest request, AwsCredentials credentials, Instant signingTime) {
+    public Map<String, String> sign(TransportRequest request, AwsCredentials credentials, Instant signingTime) {
         String amzDateTime = AMZ_DATE_TIME.format(signingTime);
         String date = amzDateTime.substring(0, 8);
 
@@ -137,7 +137,7 @@ public final class AwsV4Signer {
         return signedRequestHeaders;
     }
 
-    String canonicalRequest(AwsHttpRequest request, Map<String, String> sortedHeadersToSign, String signedHeaders) {
+    String canonicalRequest(TransportRequest request, Map<String, String> sortedHeadersToSign, String signedHeaders) {
         StringBuilder canonicalHeaders = new StringBuilder();
         for (Map.Entry<String, String> header : sortedHeadersToSign.entrySet()) {
             canonicalHeaders.append(header.getKey()).append(':').append(header.getValue()).append('\n');
@@ -152,7 +152,7 @@ public final class AwsV4Signer {
                 + hexSha256(request.body());
     }
 
-    private static String canonicalUri(AwsHttpRequest request) {
+    private static String canonicalUri(TransportRequest request) {
         // The RAW path, not the decoded one: URI#getPath turns a %2F inside a segment back into a
         // slash, which then reads as a segment separator and changes the canonical request — and so
         // the signature — for a path the caller never wrote.
@@ -173,7 +173,7 @@ public final class AwsV4Signer {
         return canonical.toString();
     }
 
-    private static String canonicalQueryString(AwsHttpRequest request) {
+    private static String canonicalQueryString(TransportRequest request) {
         String rawQuery = request.uri().getRawQuery();
         if (rawQuery == null || rawQuery.isEmpty()) {
             return "";

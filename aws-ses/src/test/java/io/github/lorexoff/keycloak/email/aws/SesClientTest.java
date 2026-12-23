@@ -97,7 +97,7 @@ class SesClientTest {
 
         client().sendEmail(transport, message(), null, 10_000, 10_000, SEND_TIME);
 
-        AwsHttpRequest request = transport.lastRequest();
+        TransportRequest request = transport.lastRequest();
         assertThat(request.method(), is("POST"));
         assertThat(request.uri().toString(), is("https://email.eu-central-1.amazonaws.com/v2/email/outbound-emails"));
         // Signed, so it must be the bare hostname: an explicit ":443" the signature did not cover is
@@ -117,7 +117,7 @@ class SesClientTest {
 
         client().sendEmail(transport, message(), null, 10_000, 10_000, SEND_TIME);
 
-        AwsHttpRequest request = transport.lastRequest();
+        TransportRequest request = transport.lastRequest();
         assertThat(request.headers().get("X-Amz-Date"), is("20260903T101530Z"));
         assertThat(request.headers().get("Authorization"), startsWith("AWS4-HMAC-SHA256 Credential="
                 + ACCESS_KEY_ID + "/20260903/" + REGION + "/ses/aws4_request"));
@@ -131,7 +131,7 @@ class SesClientTest {
     @Test
     void sendsTheComposedMimeBytesAsBase64RawContent() throws Exception {
         transport.respondWith(200, "{\"MessageId\":\"0100019\"}");
-        SesRawMessage message = message();
+        ComposedMessage message = message();
 
         client().sendEmail(transport, message, null, 10_000, 10_000, SEND_TIME);
 
@@ -158,7 +158,7 @@ class SesClientTest {
         transport.respondWith(200, "{\"MessageId\":\"0100019\"}");
         Map<String, String> realm = realmConfig();
         realm.put("replyTo", "support@aldotime.it");
-        SesRawMessage message = SesRawMessage.compose(realm, RECIPIENT, "Reset your password", "text", "<p>html</p>");
+        ComposedMessage message = ComposedMessage.compose(AwsSesConfig.SERVICE_NAME, realm, RECIPIENT, "Reset your password", "text", "<p>html</p>");
 
         client().sendEmail(transport, message, null, 10_000, 10_000, SEND_TIME);
 
@@ -226,7 +226,7 @@ class SesClientTest {
         new SesClient(config(Map.of()), chain(temporary))
                 .sendEmail(transport, message(), null, 10_000, 10_000, SEND_TIME);
 
-        AwsHttpRequest request = transport.lastRequest();
+        TransportRequest request = transport.lastRequest();
         assertThat(request.headers().get("X-Amz-Security-Token"), is(SESSION_TOKEN));
         assertThat(request.headers().get("Authorization"),
                 containsString("SignedHeaders=content-type;host;x-amz-date;x-amz-security-token,"));
@@ -346,8 +346,8 @@ class SesClientTest {
         return new AwsCredentialsProviderChain(List.of(new FixedCredentialsProvider(credentials)));
     }
 
-    private static SesRawMessage message() throws EmailException {
-        return SesRawMessage.compose(realmConfig(), RECIPIENT, "Reset your password", "text", "<p>html</p>");
+    private static ComposedMessage message() throws EmailException {
+        return ComposedMessage.compose(AwsSesConfig.SERVICE_NAME, realmConfig(), RECIPIENT, "Reset your password", "text", "<p>html</p>");
     }
 
     private static Map<String, String> realmConfig() {
@@ -357,7 +357,7 @@ class SesClientTest {
         return config;
     }
 
-    private static JsonNode bodyOf(AwsHttpRequest request) throws IOException {
+    private static JsonNode bodyOf(TransportRequest request) throws IOException {
         return JSON.readTree(request.body());
     }
 
@@ -377,7 +377,7 @@ class SesClientTest {
     private record FixedCredentialsProvider(AwsCredentials credentials) implements AwsCredentialsProvider {
 
         @Override
-        public AwsCredentials resolve(AwsHttpTransport transport) {
+        public AwsCredentials resolve(HttpTransport transport) {
             return credentials;
         }
 

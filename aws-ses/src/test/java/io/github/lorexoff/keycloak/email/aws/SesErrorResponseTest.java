@@ -172,7 +172,7 @@ class SesErrorResponseTest {
      */
     @Test
     void redactsAddressesFromTheAwsText() {
-        SesErrorResponse error = SesErrorResponse.parse(new AwsHttpResponse(400,
+        SesErrorResponse error = SesErrorResponse.parse(new TransportResponse(400,
                 Map.of("x-amzn-ErrorType", "MessageRejected", "x-amzn-RequestId", "req-42"),
                 ("{\"message\":\"Email address is not verified. The following identities failed the check"
                         + " in region EU-CENTRAL-1: utente@example.com\"}").getBytes(StandardCharsets.UTF_8)));
@@ -186,7 +186,7 @@ class SesErrorResponseTest {
         assertThat(described, containsString("req-42"));
     }
 
-    private static AwsHttpResponse response(int status, Map<String, String> headers, String body) {
-        return new AwsHttpResponse(status, headers, body.getBytes(StandardCharsets.UTF_8));
+    private static TransportResponse response(int status, Map<String, String> headers, String body) {
+        return new TransportResponse(status, headers, body.getBytes(StandardCharsets.UTF_8));
     }
 }

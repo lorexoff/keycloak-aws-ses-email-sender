@@ -32,24 +32,24 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Talks to the credential endpoints on the local machine, never through a proxy.
+ * Talks to the credential endpoints a platform offers on the local machine, never through a proxy.
  * <p>
- * The ECS/EKS container endpoint and the instance metadata service answer on loopback and link-local
- * addresses, and the request carries a bearer token. If the server is configured with
+ * Such endpoints (on AWS, the ECS/EKS container endpoint and the instance metadata service) answer on
+ * loopback and link-local addresses, and the request can carry a bearer token. If the server is configured with
  * {@code HTTP_PROXY} and no matching {@code no_proxy}, Keycloak's shared client sends everything
  * through that proxy — which would hand the token to it, and would also make the address checks in
  * front of these calls meaningless, because the host being validated is no longer the host being
  * spoken to. This transport is built with {@link HttpClient.Builder#NO_PROXY} so the route is direct
  * by construction.
  * <p>
- * Only those two sources use it. The STS call of the web-identity flow goes to a real internet
- * endpoint and keeps the server's own outbound configuration, proxy included.
+ * Use it for nothing else. A call to a real internet endpoint, a token exchange included, belongs on
+ * {@link KeycloakHttpTransport}, which keeps the server's own outbound configuration.
  */
-final class DirectHttpTransport implements AwsHttpTransport {
+final class DirectHttpTransport implements HttpTransport {
 
     /**
      * A JDK client cannot change its connect timeout per request, so one is kept per timeout value
-     * asked for. In practice the map holds a single entry — both callers ask for a second — but the
+     * asked for. In practice the map holds a single entry per caller, but the
      * transport contract says the request is executed as described, and a cache is cheaper than
      * either breaking that or building a client, and its threads, on every credential lookup.
      */
@@ -74,13 +74,13 @@ final class DirectHttpTransport implements AwsHttpTransport {
                 .build();
     }
 
-    private HttpClient clientFor(AwsHttpRequest request) {
+    private HttpClient clientFor(TransportRequest request) {
         return fixedClient != null ? fixedClient
                 : clients.computeIfAbsent(request.connectTimeoutMillis(), DirectHttpTransport::directClient);
     }
 
     @Override
-    public AwsHttpResponse exchange(AwsHttpRequest request) throws IOException {
+    public TransportResponse exchange(TransportRequest request) throws IOException {
         HttpRequest.Builder builder = HttpRequest.newBuilder(request.uri())
                 .timeout(Duration.ofMillis(request.readTimeoutMillis()))
                 .method(request.method(), bodyOf(request));
@@ -98,7 +98,7 @@ final class DirectHttpTransport implements AwsHttpTransport {
                         chunk -> chunk.ifPresent(bytes -> append(body, bytes))));
         try {
             HttpResponse<Void> response = exchange.get(request.readTimeoutMillis(), TimeUnit.MILLISECONDS);
-            return new AwsHttpResponse(response.statusCode(), headersOf(response), body.toByteArray());
+            return new TransportResponse(response.statusCode(), headersOf(response), body.toByteArray());
         } catch (TimeoutException e) {
             exchange.cancel(true);
             throw new IOException("No complete response from " + request.uri().getHost() + " within "
@@ -124,7 +124,7 @@ final class DirectHttpTransport implements AwsHttpTransport {
         body.write(chunk, 0, chunk.length);
     }
 
-    private static HttpRequest.BodyPublisher bodyOf(AwsHttpRequest request) {
+    private static HttpRequest.BodyPublisher bodyOf(TransportRequest request) {
         byte[] body = request.body();
         return body.length == 0
                 ? HttpRequest.BodyPublishers.noBody()

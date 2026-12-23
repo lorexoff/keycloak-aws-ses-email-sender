@@ -22,7 +22,7 @@ import java.io.StringWriter;
 import java.net.ConnectException;
 import java.time.Instant;
 
-import io.github.lorexoff.keycloak.email.aws.AwsHttpRequest;
+import io.github.lorexoff.keycloak.email.aws.TransportRequest;
 import io.github.lorexoff.keycloak.email.aws.FakeTransport;
 import io.github.lorexoff.keycloak.email.aws.TestEnvironment;
 
@@ -145,7 +145,7 @@ class InstanceMetadataCredentialsProviderTest {
 
         assertThat(transport.requestCount(), is(3));
 
-        AwsHttpRequest tokenRequest = transport.request(0);
+        TransportRequest tokenRequest = transport.request(0);
         assertThat(tokenRequest.method(), is("PUT"));
         assertThat(tokenRequest.uri().toString(), is(TOKEN_URL));
         assertThat(tokenRequest.headers(), hasEntry("X-aws-ec2-metadata-token-ttl-seconds", "21600"));
@@ -153,12 +153,12 @@ class InstanceMetadataCredentialsProviderTest {
         assertThat(tokenRequest.connectTimeoutMillis(), is(1000));
         assertThat(tokenRequest.readTimeoutMillis(), is(1000));
 
-        AwsHttpRequest roleListRequest = transport.request(1);
+        TransportRequest roleListRequest = transport.request(1);
         assertThat(roleListRequest.method(), is("GET"));
         assertThat(roleListRequest.uri().toString(), is(ROLES_URL));
         assertThat(roleListRequest.headers(), hasEntry("X-aws-ec2-metadata-token", METADATA_TOKEN));
 
-        AwsHttpRequest credentialsRequest = transport.request(2);
+        TransportRequest credentialsRequest = transport.request(2);
         assertThat(credentialsRequest.method(), is("GET"));
         assertThat(credentialsRequest.uri().toString(), is(ROLES_URL + ROLE));
         assertThat(credentialsRequest.headers(), hasEntry("X-aws-ec2-metadata-token", METADATA_TOKEN));
@@ -253,7 +253,7 @@ class InstanceMetadataCredentialsProviderTest {
 
     /**
      * The whole rendered exception, not just its message: the tempting way to write the failure of
-     * an HTTP call is to interpolate the request, and {@link AwsHttpRequest} is a record whose
+     * an HTTP call is to interpolate the request, and {@link TransportRequest} is a record whose
      * {@code toString} would print the metadata token header into the server log.
      */
     @Test

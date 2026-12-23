@@ -179,7 +179,7 @@ class KeycloakHttpTransportTest {
     void sendsAGetWithNoBody() throws Exception {
         stub("/latest/meta-data/iam/security-credentials/", 200, Map.of(), "keycloak-ses-role");
 
-        AwsHttpResponse response = transport.exchange(AwsHttpRequest.get(
+        TransportResponse response = transport.exchange(TransportRequest.get(
                 uri("/latest/meta-data/iam/security-credentials/"),
                 Map.of("X-aws-ec2-metadata-token", "imds-session-token"),
                 CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS));
@@ -200,8 +200,8 @@ class KeycloakHttpTransportTest {
     void sendsAPutWithNoBody() throws Exception {
         stub(METADATA_TOKEN_PATH, 200, Map.of(), "AQAEAExampleTokenValue==");
 
-        AwsHttpResponse response = transport.exchange(new AwsHttpRequest("PUT", uri(METADATA_TOKEN_PATH),
-                Map.of("X-aws-ec2-metadata-token-ttl-seconds", "21600"), AwsHttpRequest.NO_BODY,
+        TransportResponse response = transport.exchange(new TransportRequest("PUT", uri(METADATA_TOKEN_PATH),
+                Map.of("X-aws-ec2-metadata-token-ttl-seconds", "21600"), TransportRequest.NO_BODY,
                 CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS));
 
         RecordedRequest request = onlyRequest();
@@ -217,7 +217,7 @@ class KeycloakHttpTransportTest {
         String body = "{\"MessageId\":\"0100018f-\u00e8\"}";
         stub(SES_PATH, 200, Map.of("Content-Type", "application/json"), body);
 
-        AwsHttpResponse response = transport.exchange(post(uri(SES_PATH), Map.of(), "{}".getBytes(StandardCharsets.UTF_8)));
+        TransportResponse response = transport.exchange(post(uri(SES_PATH), Map.of(), "{}".getBytes(StandardCharsets.UTF_8)));
 
         assertThat(response.status(), is(200));
         assertThat(response.isSuccessful(), is(true));
@@ -234,7 +234,7 @@ class KeycloakHttpTransportTest {
     void findsAResponseHeaderWhateverCasingTheServerUsed() throws Exception {
         stub(SES_PATH, 400, Map.of("x-amzn-requestid", "4c9f5d1e-0d2a-4d3f-9d2a-4d3f9d2a4d3f"), "{}");
 
-        AwsHttpResponse response = transport.exchange(post(uri(SES_PATH), Map.of(), "{}".getBytes(StandardCharsets.UTF_8)));
+        TransportResponse response = transport.exchange(post(uri(SES_PATH), Map.of(), "{}".getBytes(StandardCharsets.UTF_8)));
 
         assertThat(response.header("X-Amzn-RequestId"), is("4c9f5d1e-0d2a-4d3f-9d2a-4d3f9d2a4d3f"));
         // No HTTP stack produces this spelling on its own, so the lookup above cannot have matched
@@ -256,7 +256,7 @@ class KeycloakHttpTransportTest {
             respond(exchange, 200, Map.of(), "should never be reached".getBytes(StandardCharsets.UTF_8));
         });
 
-        AwsHttpResponse response = transport.exchange(AwsHttpRequest.get(uri(METADATA_TOKEN_PATH), Map.of(),
+        TransportResponse response = transport.exchange(TransportRequest.get(uri(METADATA_TOKEN_PATH), Map.of(),
                 CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS));
 
         assertThat(response.status(), is(302));
@@ -274,7 +274,7 @@ class KeycloakHttpTransportTest {
         String error = "{\"__type\":\"MessageRejected\",\"message\":\"Email address is not verified.\"}";
         stub(SES_PATH, 400, Map.of("x-amzn-ErrorType", "MessageRejected:1a2b3c"), error);
 
-        AwsHttpResponse response = transport.exchange(post(uri(SES_PATH), Map.of(), "{}".getBytes(StandardCharsets.UTF_8)));
+        TransportResponse response = transport.exchange(post(uri(SES_PATH), Map.of(), "{}".getBytes(StandardCharsets.UTF_8)));
 
         assertThat(response.status(), is(400));
         assertThat(response.isSuccessful(), is(false));
@@ -293,7 +293,7 @@ class KeycloakHttpTransportTest {
             awaitTeardown();
             respondQuietly(exchange);
         });
-        AwsHttpRequest request = new AwsHttpRequest("POST", uri("/slow"), Map.of(),
+        TransportRequest request = new TransportRequest("POST", uri("/slow"), Map.of(),
                 "{}".getBytes(StandardCharsets.UTF_8), 300, 300);
 
         assertThrows(SocketTimeoutException.class, () -> transport.exchange(request));
@@ -306,8 +306,8 @@ class KeycloakHttpTransportTest {
     @Test
     void rejectsAMethodItCannotSendRatherThanSendingSomethingElse() {
         stub(SES_PATH, 200, Map.of(), "{}");
-        AwsHttpRequest request = new AwsHttpRequest("DELETE", uri(SES_PATH), Map.of(),
-                AwsHttpRequest.NO_BODY, CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS);
+        TransportRequest request = new TransportRequest("DELETE", uri(SES_PATH), Map.of(),
+                TransportRequest.NO_BODY, CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS);
 
         IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
                 () -> transport.exchange(request));
@@ -332,7 +332,7 @@ class KeycloakHttpTransportTest {
                 (request, context) -> applied.set(HttpClientContext.adapt(context).getRequestConfig());
 
         try (CloseableHttpClient client = HttpClients.custom().addInterceptorFirst(captureAppliedConfig).build()) {
-            new KeycloakHttpTransport(client).exchange(new AwsHttpRequest("POST", uri(SES_PATH), Map.of(),
+            new KeycloakHttpTransport(client).exchange(new TransportRequest("POST", uri(SES_PATH), Map.of(),
                     "{}".getBytes(StandardCharsets.UTF_8), 1500, 2500));
         }
 
@@ -368,14 +368,14 @@ class KeycloakHttpTransportTest {
     void returnsABodyThatExactlyFillsTheBound() throws Exception {
         stub(SES_PATH, 200, Map.of(), "x".repeat(MAX_RESPONSE_BYTES));
 
-        AwsHttpResponse response = transport.exchange(post(uri(SES_PATH), Map.of(),
+        TransportResponse response = transport.exchange(post(uri(SES_PATH), Map.of(),
                 "{}".getBytes(StandardCharsets.UTF_8)));
 
         assertThat(response.body().length, is(MAX_RESPONSE_BYTES));
     }
 
-    private AwsHttpRequest post(URI uri, Map<String, String> headers, byte[] body) {
-        return new AwsHttpRequest("POST", uri, headers, body, CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS);
+    private TransportRequest post(URI uri, Map<String, String> headers, byte[] body) {
+        return new TransportRequest("POST", uri, headers, body, CONNECT_TIMEOUT_MILLIS, READ_TIMEOUT_MILLIS);
     }
 
     private URI uri(String path) {

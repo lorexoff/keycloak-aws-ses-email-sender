@@ -38,35 +38,43 @@ import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.internet.MimeUtility;
 
 import org.keycloak.email.EmailException;
-import org.keycloak.utils.EmailValidationUtil;
 
 import static org.keycloak.utils.StringUtil.isNotBlank;
 
 /**
- * The MIME message handed to SES as {@code Content.Raw}, together with the two envelope values that
- * must agree with its headers.
+ * One realm email, ready for a service's API: the raw MIME bytes for a service that takes a complete
+ * message, and the validated parts they were built from for a service that takes structured fields.
  * <p>
  * Everything about the message construction mirrors Keycloak's SMTP sender
  * ({@code DefaultEmailSenderProvider}) deliberately: same {@code multipart/alternative} with the
  * text part first, same RFC 2047 subject encoding, same rule that {@code Reply-To} defaults to the
- * {@code From} address, same raw {@code To} header. Switching a realm from SMTP to SES must change
- * the transport and nothing a recipient can see.
+ * {@code From} address, same raw {@code To} header. Switching a realm from SMTP to a service's API must
+ * change the transport and nothing a recipient can see.
  */
-final class SesRawMessage {
+public final class ComposedMessage {
 
     private final InternetAddress from;
+    private final InternetAddress replyTo;
     private final String recipient;
+    private final String subject;
+    private final String textBody;
+    private final String htmlBody;
     private final byte[] mime;
 
-    private SesRawMessage(InternetAddress from, String recipient, byte[] mime) {
+    private ComposedMessage(InternetAddress from, InternetAddress replyTo, String recipient, String subject,
+                            String textBody, String htmlBody, byte[] mime) {
         this.from = from;
+        this.replyTo = replyTo;
         this.recipient = recipient;
+        this.subject = subject;
+        this.textBody = textBody;
+        this.htmlBody = htmlBody;
         this.mime = mime;
     }
 
     /**
-     * The exact string used as the MIME {@code From} header, to be sent as SES's
-     * {@code FromEmailAddress}.
+     * The exact string used as the MIME {@code From} header, for a service that takes the sender as a
+     * parameter next to the raw message, such as SES's {@code FromEmailAddress}.
      * <p>
      * Both come from this one object rather than from two separate renderings of the configuration:
      * AWS documents the parameter as the envelope sender and the header as the message header, but
@@ -74,29 +82,70 @@ final class SesRawMessage {
      * Deriving both from a single {@link InternetAddress} removes the question instead of betting on
      * an answer.
      */
-    String fromHeaderValue() {
+    public String fromHeaderValue() {
         return from.toString();
     }
 
+    public String fromAddress() {
+        return from.getAddress();
+    }
+
+    /** The sender's display name, unencoded, or {@code null} when the realm sets none. */
+    public String fromDisplayName() {
+        return from.getPersonal();
+    }
+
     /** The single envelope recipient, identical to the {@code To} header. */
-    String recipient() {
+    public String recipient() {
         return recipient;
     }
 
-    byte[] mime() {
-        return mime;
+    /** The reply address, which is the sender's when the realm sets none, as in the {@code Reply-To} header. */
+    public String replyToAddress() {
+        return replyTo.getAddress();
     }
 
-    static SesRawMessage compose(Map<String, String> config, String address, String subject,
-                                 String textBody, String htmlBody) throws EmailException {
-        String fromAddress = requireSendableAddress(config.get("from"), "sender");
-        String recipient = requireSendableAddress(address, "recipient");
+    /** The display name that goes with {@link #replyToAddress()}, unencoded, or {@code null} when there is none. */
+    public String replyToDisplayName() {
+        return replyTo.getPersonal();
+    }
+
+    /**
+     * The subject as Keycloak rendered it. Unlike the MIME header it is neither encoded nor folded, so it
+     * can contain line breaks: place it only where the format escapes them, never in a header.
+     */
+    public String subject() {
+        return subject;
+    }
+
+    /** The plain text body as Keycloak rendered it, or {@code null} when there is none. */
+    public String textBody() {
+        return textBody;
+    }
+
+    /** The HTML body as Keycloak rendered it, or {@code null} when there is none. */
+    public String htmlBody() {
+        return htmlBody;
+    }
+
+    /** The complete message, with every line ending in CRLF. */
+    public byte[] mime() {
+        return mime.clone();
+    }
+
+    /**
+     * @param serviceName the service's display name, for the error messages about addresses
+     * @param config      the realm's email settings
+     */
+    public static ComposedMessage compose(String serviceName, Map<String, String> config, String address,
+                                          String subject, String textBody, String htmlBody) throws EmailException {
+        String fromAddress = EmailAddresses.requireSendable(serviceName, config.get("from"), "sender");
+        String recipient = EmailAddresses.requireSendable(serviceName, address, "recipient");
 
         Properties properties = new Properties();
         // Without mail.from, saveChanges() builds the Message-ID from
         // InetAddress.getLocalHost().getHostName(): a blocking reverse lookup on every email whose
-        // result — the container's internal hostname — then travels to the recipient. SES replaces
-        // the Message-ID anyway, so there is nothing to lose and a hostname leak to avoid.
+        // result — the container's internal hostname — then travels to the recipient.
         properties.setProperty("mail.from", fromAddress);
         Session session = Session.getInstance(properties);
 
@@ -105,13 +154,13 @@ final class SesRawMessage {
 
             MimeMessage message = new MimeMessage(session);
             message.setFrom(from);
-            message.setReplyTo(new Address[]{from});
 
-            String replyTo = config.get("replyTo");
-            if (isNotBlank(replyTo)) {
-                String replyToAddress = requireSendableAddress(replyTo, "reply-to");
-                message.setReplyTo(new Address[]{toInternetAddress(replyToAddress, config.get("replyToDisplayName"))});
+            InternetAddress replyTo = from;
+            if (isNotBlank(config.get("replyTo"))) {
+                String replyToAddress = EmailAddresses.requireSendable(serviceName, config.get("replyTo"), "reply-to");
+                replyTo = toInternetAddress(replyToAddress, config.get("replyToDisplayName"));
             }
+            message.setReplyTo(new Address[]{replyTo});
 
             message.setHeader("To", recipient);
             message.setSubject(MimeUtility.encodeText(subject, StandardCharsets.UTF_8.name(), null));
@@ -119,7 +168,7 @@ final class SesRawMessage {
             message.saveChanges();
             message.setSentDate(new Date());
 
-            return new SesRawMessage(from, recipient, serialize(message));
+            return new ComposedMessage(from, replyTo, recipient, subject, textBody, htmlBody, serialize(message));
         } catch (UnsupportedEncodingException e) {
             throw new EmailException("Failed to encode email address", e);
         } catch (AddressException e) {
@@ -158,55 +207,5 @@ final class SesRawMessage {
             return new InternetAddress(email);
         }
         return new InternetAddress(email, displayName, StandardCharsets.UTF_8.name());
-    }
-
-    /**
-     * Renders a rejected address for an error message.
-     * <p>
-     * The address is only ever quoted back when it has already failed validation, which is exactly
-     * the case where it may contain line breaks: this message reaches the server log, and a raw CR or
-     * LF in it would let the offending value forge a log line of its own.
-     */
-    private static String forMessage(String address) {
-        String sanitized = address.length() > 120 ? address.substring(0, 120) + "…" : address;
-        return sanitized.replaceAll("[\\p{Cntrl}]", "?");
-    }
-
-    /**
-     * Validates an address and returns the form that can actually be sent.
-     * <p>
-     * Amazon SES only takes 7-bit ASCII addresses ("the email address string must be 7-bit ASCII"), and
-     * it does not implement SMTPUTF8, so a non-ASCII address is refused here with a message that says
-     * why, instead of coming back later as an opaque {@code MessageRejected}.
-     * <p>
-     * An internationalised domain is refused rather than converted to punycode. {@link java.net.IDN}
-     * implements IDNA2003, which maps some domains onto different ones ({@code straße.de} becomes
-     * {@code strasse.de}), so a converted address could deliver a password reset to someone else's
-     * domain (CVE-2026-133227, fixed the same way in Keycloak 26.8.3). An administrator who needs such
-     * a domain configures its ASCII-compatible form ({@code xn--…}), which is accepted as it is.
-     */
-    static String requireSendableAddress(String address, String role) throws EmailException {
-        if (address == null || address.isBlank()) {
-            throw new EmailException("No " + role + " address configured");
-        }
-        if (!EmailValidationUtil.isValidEmail(address)) {
-            throw new EmailException("Invalid " + role + " address '" + forMessage(address) + "'");
-        }
-        String domain = address.substring(address.lastIndexOf('@') + 1);
-        if (!isAscii(domain)) {
-            throw new EmailException("Amazon SES does not support internationalised (non 7-bit ASCII) "
-                    + role + " domains, but '" + forMessage(address) + "' has one. Configure the address"
-                    + " with the ASCII-compatible form of its domain (xn--...)");
-        }
-        if (!isAscii(address)) {
-            throw new EmailException("Amazon SES does not support internationalised (non 7-bit ASCII) "
-                    + role + " addresses, but '" + forMessage(address) + "' has a local part"
-                    + " that cannot be expressed in ASCII");
-        }
-        return address;
-    }
-
-    private static boolean isAscii(String value) {
-        return StandardCharsets.US_ASCII.newEncoder().canEncode(value);
     }
 }

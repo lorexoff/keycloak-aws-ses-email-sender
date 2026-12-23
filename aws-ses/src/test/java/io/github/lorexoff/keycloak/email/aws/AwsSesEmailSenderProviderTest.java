@@ -117,7 +117,7 @@ class AwsSesEmailSenderProviderTest {
                 "Open the link to reset your password.", "<html><body><a href=\"#\">Reset</a></body></html>");
 
         assertThat(transport.requestCount(), is(1));
-        AwsHttpRequest request = transport.lastRequest();
+        TransportRequest request = transport.lastRequest();
         assertThat(request.method(), is("POST"));
         assertThat(request.uri(), is(URI.create("https://email.eu-central-1.amazonaws.com/v2/email/outbound-emails")));
         assertThat(request.headers().get("Host"), is("email.eu-central-1.amazonaws.com"));
@@ -476,15 +476,15 @@ class AwsSesEmailSenderProviderTest {
         };
     }
 
-    private static JsonNode payloadOf(AwsHttpRequest request) throws IOException {
+    private static JsonNode payloadOf(TransportRequest request) throws IOException {
         return JsonSerialization.mapper.readTree(request.body());
     }
 
-    private static byte[] rawMimeOf(AwsHttpRequest request) throws IOException {
+    private static byte[] rawMimeOf(TransportRequest request) throws IOException {
         return Base64.getDecoder().decode(payloadOf(request).get("Content").get("Raw").get("Data").asText());
     }
 
-    private static MimeMessage mimeOf(AwsHttpRequest request) throws Exception {
+    private static MimeMessage mimeOf(TransportRequest request) throws Exception {
         return new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(rawMimeOf(request)));
     }
 
@@ -496,7 +496,7 @@ class AwsSesEmailSenderProviderTest {
     private static final class FixedCredentials implements AwsCredentialsProvider {
 
         @Override
-        public AwsCredentials resolve(AwsHttpTransport transport) {
+        public AwsCredentials resolve(HttpTransport transport) {
             return AwsCredentials.of(ACCESS_KEY_ID, SECRET_ACCESS_KEY);
         }
 

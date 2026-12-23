@@ -49,14 +49,14 @@ final class SesClient {
 
     private final AwsSesConfig config;
     private final AwsCredentialsProviderChain credentialsChain;
-    private final AwsHttpTransport directTransport;
+    private final HttpTransport directTransport;
     private final AwsV4Signer signer;
 
     SesClient(AwsSesConfig config, AwsCredentialsProviderChain credentialsChain) {
         this(config, credentialsChain, new DirectHttpTransport());
     }
 
-    SesClient(AwsSesConfig config, AwsCredentialsProviderChain credentialsChain, AwsHttpTransport directTransport) {
+    SesClient(AwsSesConfig config, AwsCredentialsProviderChain credentialsChain, HttpTransport directTransport) {
         this.config = config;
         this.credentialsChain = credentialsChain;
         this.directTransport = directTransport;
@@ -68,7 +68,7 @@ final class SesClient {
      * @return the SES message id — an acknowledgement that SES accepted the message for sending,
      *         which is not the same thing as delivery
      */
-    String sendEmail(AwsHttpTransport transport, SesRawMessage message, String feedbackForwardingAddress,
+    String sendEmail(HttpTransport transport, ComposedMessage message, String feedbackForwardingAddress,
                      int connectTimeoutMillis, int readTimeoutMillis, Instant now) throws EmailException {
         byte[] body = requestBody(message, feedbackForwardingAddress);
 
@@ -83,11 +83,11 @@ final class SesClient {
         headers.put("Host", config.hostHeader());
         headers.put("Content-Type", "application/json");
 
-        AwsHttpRequest request = new AwsHttpRequest("POST", config.sendEmailUri(), headers, body,
+        TransportRequest request = new TransportRequest("POST", config.sendEmailUri(), headers, body,
                 connectTimeoutMillis, readTimeoutMillis);
         request = request.withHeaders(signer.sign(request, credentials, now));
 
-        AwsHttpResponse response;
+        TransportResponse response;
         try {
             response = transport.exchange(request);
         } catch (IOException e) {
@@ -106,7 +106,7 @@ final class SesClient {
         return messageId(response);
     }
 
-    private byte[] requestBody(SesRawMessage message, String feedbackForwardingAddress) throws EmailException {
+    private byte[] requestBody(ComposedMessage message, String feedbackForwardingAddress) throws EmailException {
         Map<String, Object> destination = new LinkedHashMap<>();
         destination.put("ToAddresses", List.of(message.recipient()));
 
@@ -138,7 +138,7 @@ final class SesClient {
         }
     }
 
-    private String messageId(AwsHttpResponse response) throws EmailException {
+    private String messageId(TransportResponse response) throws EmailException {
         try {
             JsonNode body = JsonSerialization.mapper.readTree(response.body());
             // The null check is defensive rather than reachable: Jackson answers an empty document
