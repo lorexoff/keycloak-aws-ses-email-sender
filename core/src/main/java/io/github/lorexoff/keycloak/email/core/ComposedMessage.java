@@ -96,13 +96,11 @@ public final class ComposedMessage {
     }
 
     /**
-     * The sender's display name, unencoded and on one line, or {@code null} when the realm sets none.
-     * <p>
-     * The MIME header needs no such cleaning, because its folding keeps a line break inside the header. A
-     * service that builds its own header from this name may not be as careful.
+     * The sender's display name, unencoded, or {@code null} when the realm sets none. It has no control
+     * characters, so it is on one line.
      */
     public String fromDisplayName() {
-        return displayName(from);
+        return from.getPersonal();
     }
 
     /**
@@ -124,9 +122,9 @@ public final class ComposedMessage {
         return replyTo.getAddress();
     }
 
-    /** The display name that goes with {@link #replyToAddress()}, as {@link #fromDisplayName()} renders it. */
+    /** The display name that goes with {@link #replyToAddress()}, in the form of {@link #fromDisplayName()}. */
     public String replyToDisplayName() {
-        return displayName(replyTo);
+        return replyTo.getPersonal();
     }
 
     /** The reply address in the form of {@link #fromMailbox()}. */
@@ -134,14 +132,8 @@ public final class ComposedMessage {
         return mailbox(replyTo);
     }
 
-    private static String displayName(InternetAddress address) {
-        String name = address.getPersonal();
-        String clean = name == null ? "" : ServiceText.withoutControlCharacters(name).strip();
-        return clean.isEmpty() ? null : clean;
-    }
-
     private static String mailbox(InternetAddress address) {
-        String name = displayName(address);
+        String name = address.getPersonal();
         if (name == null) {
             return address.getAddress();
         }
@@ -243,9 +235,13 @@ public final class ComposedMessage {
 
     private static InternetAddress toInternetAddress(String email, String displayName)
             throws UnsupportedEncodingException, AddressException {
-        if (displayName == null || displayName.trim().isEmpty()) {
+        // Cleaned here, once, so that the MIME header, fromHeaderValue() and the structured form agree. The MIME
+        // header is safe without it, because folding keeps a line break inside the header, but a service that
+        // builds its own header from the other forms may not be as careful.
+        String name = displayName == null ? "" : ServiceText.withoutControlCharacters(displayName).strip();
+        if (name.isEmpty()) {
             return new InternetAddress(email);
         }
-        return new InternetAddress(email, displayName, StandardCharsets.UTF_8.name());
+        return new InternetAddress(email, name, StandardCharsets.UTF_8.name());
     }
 }

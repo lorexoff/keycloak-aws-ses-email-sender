@@ -47,6 +47,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasLength;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
@@ -308,6 +309,34 @@ class ComposedMessageTest {
                 .toList();
         assertThat(headers, names, containsInAnyOrder(
                 "Date", "From", "Reply-To", "To", "Message-ID", "Subject", "MIME-Version", "Content-Type"));
+        assertThat(message.fromHeaderValue(), not(matchesPattern("(?s).*\\p{Cntrl}.*")));
+    }
+
+    /** The three forms of the sender come from one cleaned name, or services would disagree on who wrote. */
+    @Test
+    void cleansTheDisplayNameTheSameWayInEveryForm() throws Exception {
+        config.put("fromDisplayName", "\r\nExample\r\n\tTeam\u0085");
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
+                ASCII_BODY, null);
+
+        assertThat(message.fromHeaderValue(), is("Example Team <noreply@aldotime.it>"));
+        assertThat(message.fromMailbox(), is("Example Team <noreply@aldotime.it>"));
+        assertThat(message.fromDisplayName(), is("Example Team"));
+        assertThat(parse(message.mime()).getHeader("From", null), is("Example Team <noreply@aldotime.it>"));
+    }
+
+    @Test
+    void treatsADisplayNameOfControlCharactersAsNoDisplayName() throws Exception {
+        config.put("fromDisplayName", "\r\n\u0085\u2028\u0000");
+
+        ComposedMessage message = ComposedMessage.compose(SERVICE_NAME, config, RECIPIENT, "Reset your password",
+                ASCII_BODY, null);
+
+        assertThat(message.fromHeaderValue(), is("noreply@aldotime.it"));
+        assertThat(message.fromMailbox(), is("noreply@aldotime.it"));
+        assertThat(message.fromDisplayName(), is(nullValue()));
+        assertThat(parse(message.mime()).getHeader("From", null), is("noreply@aldotime.it"));
     }
 
     /** A service builds its own headers from the structured names, so they must not carry the line break to it. */
