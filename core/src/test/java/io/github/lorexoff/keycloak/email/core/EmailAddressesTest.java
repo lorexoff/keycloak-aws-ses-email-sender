@@ -82,6 +82,23 @@ class EmailAddressesTest {
                 is("Invalid \"to\": <address redacted> was refused"));
     }
 
+    /** Keycloak accepts all of these characters without quotes, so none of them may stay behind. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "o'brien@example.com",
+            "!#$%&'*+/=?^_`{|}~.-aZ09@example.com",
+            "first.\"a,b\".o'brien@example.com"})
+    void redactsEveryCharacterOfALocalPart(String address) {
+        assertThat(EmailAddresses.redact("Rejected: " + address + ", sorry"),
+                is("Rejected: <address redacted>, sorry"));
+    }
+
+    /** An apostrophe can belong to the address, so the opening quote goes with it. */
+    @Test
+    void redactsAnAddressInSingleQuotes() {
+        assertThat(EmailAddresses.redact("Rejected 'user@example.com'"), is("Rejected <address redacted>'"));
+    }
+
     @Test
     void leavesQuotedTextThatIsNotAnAddressAlone() {
         assertThat(EmailAddresses.redact("The \"to\" field of \"alice@example.com\" is not \"valid\""),
