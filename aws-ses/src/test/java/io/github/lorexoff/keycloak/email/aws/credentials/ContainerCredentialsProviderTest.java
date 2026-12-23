@@ -22,7 +22,9 @@ import java.nio.file.Path;
 import java.time.Instant;
 
 import io.github.lorexoff.keycloak.email.aws.TestEnvironment;
+import io.github.lorexoff.keycloak.email.core.DirectHttpTransport;
 import io.github.lorexoff.keycloak.email.core.FakeTransport;
+import io.github.lorexoff.keycloak.email.core.StackTraces;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -34,6 +36,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ContainerCredentialsProviderTest {
@@ -177,7 +181,43 @@ class ContainerCredentialsProviderTest {
 
         assertThat(failure.getMessage(), containsString(FULL_URI_VARIABLE));
         assertThat(failure.getMessage(), not(containsString(TOKEN_SECRET)));
+        assertThat(StackTraces.render(failure), not(containsString(TOKEN_SECRET)));
+        assertThat(failure.getMessage(), containsString("Illegal character in authority"));
         assertThat(transport.requestCount(), is(0));
+    }
+
+    /** The real transport, because it is the JDK client that refuses the header and quotes its value. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r\nX-Injected: ", "\u0000", "\u007f", "è"})
+    void refusesAnAuthorizationTokenThatIsNotAHeaderValueWithoutQuotingIt(String invalid, @TempDir Path directory)
+            throws Exception {
+        String token = AUTHORIZATION_TOKEN + invalid + TOKEN_SECRET;
+        Path tokenFile = Files.writeString(directory.resolve("token"), token, StandardCharsets.UTF_8);
+
+        assertAll(
+                () -> assertRefusesToken(TOKEN_VARIABLE, token),
+                () -> assertRefusesToken(TOKEN_FILE_VARIABLE, tokenFile.toString()));
+    }
+
+    private static void assertRefusesToken(String variable, String value) {
+        TestEnvironment environment = withFullUri("http://127.0.0.1:1/creds").with(variable, value);
+
+        AwsCredentialsException failure = assertThrows(AwsCredentialsException.class,
+                () -> new ContainerCredentialsProvider(environment).resolve(new DirectHttpTransport()));
+
+        assertThat(failure.getMessage(), startsWith(variable + " "));
+        assertThat(failure.getMessage(), containsString("not printable ASCII"));
+        assertThat(StackTraces.render(failure), not(containsString(TOKEN_SECRET)));
+    }
+
+    @Test
+    void trimsTheAuthorizationTokenFromTheEnvironment() throws Exception {
+        transport.respondWith(200, CREDENTIALS_JSON);
+        TestEnvironment environment = withRelativeUri().with(TOKEN_VARIABLE, AUTHORIZATION_TOKEN + "\r\n");
+
+        new ContainerCredentialsProvider(environment).resolve(transport);
+
+        assertThat(transport.lastRequest().headers().get("Authorization"), is(AUTHORIZATION_TOKEN));
     }
 
     @Test

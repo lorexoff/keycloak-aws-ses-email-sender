@@ -153,6 +153,20 @@ class KeycloakHttpTransportTest {
      * The caller signs one {@code content-type}; a second one added by the entity would leave AWS
      * canonicalising a value the signature never covered.
      */
+    /**
+     * Apache's client does not refuse a header value with a line break, as the JDK's does: it writes a space
+     * instead. So there is no exception that could quote a credential, and no second header.
+     */
+    @Test
+    void writesALineBreakInAHeaderAsASpace() throws Exception {
+        stub(SES_PATH, 200, Map.of(), "{}");
+
+        transport.exchange(post(uri(SES_PATH), Map.of("Authorization", "secret\r\nX-Injected: 1"), new byte[0]));
+
+        assertThat(onlyRequest().headers().get("Authorization"), contains("secret  X-Injected: 1"));
+        assertThat(onlyRequest().headers(), not(hasKey("X-injected")));
+    }
+
     @Test
     void leavesTheCallersContentTypeAsTheOnlyOne() throws Exception {
         stub(SES_PATH, 200, Map.of(), "{}");

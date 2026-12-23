@@ -20,9 +20,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.stream.Stream;
 
 import io.github.lorexoff.keycloak.email.aws.TestEnvironment;
 import io.github.lorexoff.keycloak.email.core.FakeTransport;
+import io.github.lorexoff.keycloak.email.core.StackTraces;
 import io.github.lorexoff.keycloak.email.core.TransportRequest;
 
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -190,6 +193,19 @@ class WebIdentityTokenCredentialsProviderTest {
         AwsCredentialsException failure = assertThrows(AwsCredentialsException.class, () -> provider.resolve(transport));
 
         assertThat(failure.getMessage(), not(containsString("TOP-SECRET-FILE-CONTENT")));
+    }
+
+    /** An answer can repeat the token of the request, and both parsers quote what they cannot read. */
+    @Test
+    void neverKeepsTheTextOfAnUnreadableAnswerInTheCause() throws Exception {
+        AwsCredentialsProvider provider = new WebIdentityTokenCredentialsProvider(configured());
+
+        assertAll(Stream.of("<" + TOKEN + "></Error>", credentialsResponse(TOKEN)).map(answer -> () -> {
+            AwsCredentialsException failure = assertThrows(AwsCredentialsException.class,
+                    () -> provider.resolve(new FakeTransport().respondWith(200, answer)));
+
+            assertThat(StackTraces.render(failure), not(containsString(TOKEN)));
+        }));
     }
 
     @Test

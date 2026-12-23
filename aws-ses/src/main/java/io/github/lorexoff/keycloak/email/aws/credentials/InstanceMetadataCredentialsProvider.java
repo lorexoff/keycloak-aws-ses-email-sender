@@ -124,11 +124,15 @@ public final class InstanceMetadataCredentialsProvider implements AwsCredentials
         try {
             endpoint = new URI(raw.replaceAll("/+$", ""));
         } catch (URISyntaxException e) {
-            throw new AwsCredentialsException(ENDPOINT_ENV + " is not a valid URI: " + raw, e);
+            // Neither the value nor the exception, which quotes it: a URL can hold a password.
+            throw new AwsCredentialsException(ENDPOINT_ENV + " is not a valid URI: " + e.getReason());
+        }
+        if (endpoint.getScheme() == null || endpoint.getHost() == null) {
+            throw new AwsCredentialsException(ENDPOINT_ENV + " must be an absolute http or https URI");
         }
         if (!isAllowedEndpoint(endpoint)) {
-            throw new AwsCredentialsException(ENDPOINT_ENV + " is set to " + raw + ", which is neither the EC2"
-                    + " instance metadata service nor a loopback address. Over plain HTTP only " + METADATA_IPV4
+            throw new AwsCredentialsException(ENDPOINT_ENV + " points at " + endpoint.getHost() + ", which is neither the"
+                    + " EC2 instance metadata service nor a loopback address. Over plain HTTP only " + METADATA_IPV4
                     + ", " + METADATA_IPV6 + " and loopback are accepted; use https for anything else.");
         }
         return endpoint;
@@ -145,9 +149,6 @@ public final class InstanceMetadataCredentialsProvider implements AwsCredentials
             return true;
         }
         String host = endpoint.getHost();
-        if (host == null) {
-            return false;
-        }
         if (host.equalsIgnoreCase("localhost")) {
             return true;
         }

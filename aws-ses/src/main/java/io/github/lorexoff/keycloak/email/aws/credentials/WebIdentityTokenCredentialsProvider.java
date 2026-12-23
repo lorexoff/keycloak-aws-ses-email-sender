@@ -96,14 +96,13 @@ public final class WebIdentityTokenCredentialsProvider implements AwsCredentials
 
     /**
      * Rethrows rather than letting the parser's default handler print to {@code System.err}: that
-     * bypasses the server log, and prints in the JVM's locale. The failure is not lost — it becomes
-     * the cause of the {@link AwsCredentialsException} thrown below.
+     * bypasses the server log, and prints in the JVM's locale.
      */
     private static final ErrorHandler STRICT_ERROR_HANDLER = new ErrorHandler() {
 
         @Override
         public void warning(SAXParseException exception) {
-            logger.debugf("Ignoring a warning while parsing the STS response: %s", exception.getMessage());
+            logger.debugf("Ignoring a warning at line %d of the STS response", exception.getLineNumber());
         }
 
         @Override
@@ -261,7 +260,7 @@ public final class WebIdentityTokenCredentialsProvider implements AwsCredentials
         try {
             return Instant.parse(value);
         } catch (DateTimeParseException e) {
-            throw new AwsCredentialsException("STS returned an Expiration that is not an ISO-8601 instant", e);
+            throw new AwsCredentialsException("STS returned an Expiration that is not an ISO-8601 instant");
         }
     }
 
@@ -297,12 +296,14 @@ public final class WebIdentityTokenCredentialsProvider implements AwsCredentials
             DocumentBuilder builder = factory.newDocumentBuilder();
             builder.setErrorHandler(STRICT_ERROR_HANDLER);
             return builder.parse(new ByteArrayInputStream(xml));
-        } catch (ParserConfigurationException | SAXException | IOException | IllegalArgumentException e) {
+        } catch (SAXException | IOException e) {
+            // Without the cause: it quotes the untrusted document, which can repeat the request's token.
+            throw new AwsCredentialsException("STS returned a response that is not parseable XML");
+        } catch (ParserConfigurationException | IllegalArgumentException e) {
             // IllegalArgumentException because setAttribute is allowed to refuse an attribute it does
             // not recognise: on a JAXP implementation other than the JDK's it would otherwise escape
             // unchecked, out of a method whose callers are promised an AwsCredentialsException.
-            // The message stays out of the exception: it is the untrusted document talking.
-            throw new AwsCredentialsException("STS returned a response that is not parseable XML", e);
+            throw new AwsCredentialsException("The JVM's XML parser cannot be configured to read an STS response", e);
         }
     }
 }

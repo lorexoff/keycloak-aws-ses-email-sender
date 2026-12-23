@@ -36,7 +36,9 @@ import org.junit.jupiter.api.Test;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * The transport used for the credential endpoints that answer on this machine.
@@ -117,6 +119,19 @@ class DirectHttpTransportTest {
         assertThat(received.get(":method"), is("PUT"));
         assertThat(received.get("ttl"), is("21600"));
         assertThat(response.bodyAsString(), is("AQAE-token"));
+    }
+
+    /** The JDK client quotes the value it refuses, and the value is a credential on every call made here. */
+    @Test
+    void namesTheHeaderItCannotSendWithoutItsValue() {
+        TransportRequest request = TransportRequest.get(URI.create(baseUrl), Map.of("Authorization", "secret\nvalue"),
+                1000, 1000);
+
+        IOException failure = assertThrows(IOException.class, () -> new DirectHttpTransport().exchange(request));
+
+        assertThat(failure.getMessage(), containsString("Authorization"));
+        assertThat(failure.getCause(), is(nullValue()));
+        assertThat(StackTraces.render(failure), not(containsString("secret")));
     }
 
     /**
