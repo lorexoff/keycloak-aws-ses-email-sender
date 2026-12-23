@@ -178,7 +178,7 @@ public class ResendEmailSenderIT {
 
     /**
      * Not {@code HttpServerUtil.sendResponse}: that helper sets the response headers after
-     * {@code sendResponseHeaders}, by which point they are no longer sent —.
+     * {@code sendResponseHeaders}, by which point they are no longer sent.
      */
     private static void respond(HttpExchange exchange, int status, Map<String, String> headers, String body)
             throws IOException {
