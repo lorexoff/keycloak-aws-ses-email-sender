@@ -16,12 +16,8 @@
 
 package io.github.lorexoff.keycloak.email.aws;
 
-import java.io.IOException;
-
-import io.github.lorexoff.keycloak.email.core.EmailAddresses;
+import io.github.lorexoff.keycloak.email.core.ServiceText;
 import io.github.lorexoff.keycloak.email.core.TransportResponse;
-
-import org.keycloak.util.JsonSerialization;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -32,7 +28,7 @@ import com.fasterxml.jackson.databind.JsonNode;
  * @param status    HTTP status code
  * @param errorCode the AWS exception name ({@code MessageRejected}, {@code TooManyRequestsException}…),
  *                  or {@code null} when the response carried none
- * @param message   the human-readable text AWS returned, or {@code null}
+ * @param message   the human-readable text AWS returned, without addresses, or {@code null}
  * @param requestId the value of {@code x-amzn-RequestId} — the only handle AWS support can follow
  */
 record SesErrorResponse(int status, String errorCode, String message, String requestId) {
@@ -50,28 +46,13 @@ record SesErrorResponse(int status, String errorCode, String message, String req
      */
     static SesErrorResponse parse(TransportResponse response) {
         String errorCode = sanitizeErrorType(response.header("x-amzn-ErrorType"));
-        String message = null;
-
-        if (response.body().length > 0) {
-            try {
-                // A null document is defensive rather than reachable — Jackson answers an empty body
-                // with MissingNode — and lands in the same place as a body that is not JSON at all:
-                // the status and the request id still carry the diagnosis.
-                JsonNode body = JsonSerialization.mapper.readTree(response.body());
-                if (body != null) {
-                    if (errorCode == null) {
-                        errorCode = sanitizeErrorType(firstText(body, "__type", "code", "Code"));
-                    }
-                    message = firstText(body, "message", "Message");
-                }
-            } catch (IOException e) {
-                // A body that is not JSON is itself unremarkable — a proxy or a load balancer in
-                // front of SES answers in HTML. The status code and the request id still carry the
-                // diagnosis, so this is not worth failing over.
-                message = null;
-            }
+        JsonNode body = response.json();
+        if (errorCode == null) {
+            errorCode = sanitizeErrorType(firstText(body, "__type", "code", "Code"));
         }
-        return new SesErrorResponse(response.status(), errorCode, message, response.header("x-amzn-RequestId"));
+        String message = firstText(body, "message", "Message");
+        return new SesErrorResponse(response.status(), ServiceText.safe(errorCode), ServiceText.safe(message),
+                ServiceText.safe(response.header("x-amzn-RequestId")));
     }
 
     private static String firstText(JsonNode body, String... fields) {
@@ -103,7 +84,7 @@ record SesErrorResponse(int status, String errorCode, String message, String req
     /**
      * Whether SES is asking for the send to slow down rather than refusing it.
      * <p>
-     * Nothing retries on it — see {@code AwsSesEmailSenderProvider} for why — but the distinction is
+     * Nothing retries on it — see {@code HttpTransport.send} for why — but the distinction is
      * what tells an administrator staring at a failed invitation whether to fix a configuration or
      * to ask AWS for a higher sending rate.
      */
@@ -122,7 +103,7 @@ record SesErrorResponse(int status, String errorCode, String message, String req
         }
         description.append(')');
         if (message != null) {
-            description.append(": ").append(EmailAddresses.redact(message));
+            description.append(": ").append(message);
         }
         if (isThrottling()) {
             description.append(" [the account's SES sending rate or quota was exceeded]");
