@@ -521,7 +521,7 @@ class ComposedMessageTest {
                 () -> ComposedMessage.compose(SERVICE_NAME, config, "utente@straße.de", "Reset your password", ASCII_BODY, null));
 
         assertThat(failure.getMessage(),
-                is("Amazon SES does not support internationalised (non 7-bit ASCII) recipient domains,"
+                is("The Amazon SES email sender does not support internationalised (non 7-bit ASCII) recipient domains,"
                         + " but 'utente@straße.de' has one. Configure the address with the ASCII-compatible"
                         + " form of its domain (xn--...)"));
     }
@@ -531,7 +531,7 @@ class ComposedMessageTest {
         config.put("from", "noreply@münchen.example");
 
         assertThat(composeFailure().getMessage(),
-                is("Amazon SES does not support internationalised (non 7-bit ASCII) sender domains,"
+                is("The Amazon SES email sender does not support internationalised (non 7-bit ASCII) sender domains,"
                         + " but 'noreply@münchen.example' has one. Configure the address with the"
                         + " ASCII-compatible form of its domain (xn--...)"));
     }
@@ -556,7 +556,7 @@ class ComposedMessageTest {
         config.put("from", "nöreply@aldotime.it");
 
         assertThat(composeFailure().getMessage(),
-                is("Amazon SES does not support internationalised (non 7-bit ASCII) sender addresses,"
+                is("The Amazon SES email sender does not support internationalised (non 7-bit ASCII) sender addresses,"
                         + " but 'nöreply@aldotime.it' has a local part that cannot be expressed in ASCII"));
     }
 
@@ -566,7 +566,7 @@ class ComposedMessageTest {
                 () -> ComposedMessage.compose(SERVICE_NAME, config, "ütente@example.com", "Reset your password", ASCII_BODY, null));
 
         assertThat(failure.getMessage(),
-                is("Amazon SES does not support internationalised (non 7-bit ASCII) recipient addresses,"
+                is("The Amazon SES email sender does not support internationalised (non 7-bit ASCII) recipient addresses,"
                         + " but 'ütente@example.com' has a local part that cannot be expressed in ASCII"));
     }
 

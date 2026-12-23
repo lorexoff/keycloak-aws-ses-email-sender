@@ -55,13 +55,15 @@ public final class EmailAddresses {
         }
         String domain = address.substring(address.lastIndexOf('@') + 1);
         if (!isAscii(domain)) {
-            throw new EmailException(serviceName + " does not support internationalised (non 7-bit ASCII) "
-                    + role + " domains, but '" + forMessage(address) + "' has one. Configure the address"
+            throw new EmailException("The " + serviceName + " email sender does not support"
+                    + " internationalised (non 7-bit ASCII) " + role + " domains, but '"
+                    + forMessage(address) + "' has one. Configure the address"
                     + " with the ASCII-compatible form of its domain (xn--...)");
         }
         if (!isAscii(address)) {
-            throw new EmailException(serviceName + " does not support internationalised (non 7-bit ASCII) "
-                    + role + " addresses, but '" + forMessage(address) + "' has a local part"
+            throw new EmailException("The " + serviceName + " email sender does not support"
+                    + " internationalised (non 7-bit ASCII) " + role + " addresses, but '"
+                    + forMessage(address) + "' has a local part"
                     + " that cannot be expressed in ASCII");
         }
         return address;

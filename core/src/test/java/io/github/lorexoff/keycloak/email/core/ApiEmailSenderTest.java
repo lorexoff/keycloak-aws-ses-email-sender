@@ -158,7 +158,7 @@ class ApiEmailSenderTest {
 
         realm.put("from", "noreply@straße.de");
         assertThat(assertThrows(EmailException.class, () -> sender().validate(realm)).getMessage(),
-                containsString("Example Mail does not support internationalised"));
+                containsString("The Example Mail email sender does not support internationalised"));
         assertThat(transport.requestCount(), is(0));
     }
 
