@@ -44,6 +44,10 @@ Each service is its own jar, `keycloak-email-sender-<id>-<version>.jar`. Install
 - **An EU endpoint:** Amazon SES (an EU region), SendGrid (`region=eu`, on a Pro plan or above) or Mailgun
   (`region=eu`).
 
+Microsoft 365, Google Workspace, SendGrid, Mailgun, Postmark and Resend were written from the vendors' documentation and
+tested against stubs of their APIs, **not yet with real accounts**. Try the one you choose with **Test connection** before
+you rely on it, and please [report](https://github.com/lorexoff/keycloak-email-senders/issues) what you find.
+
 ## Quick start
 
 With Amazon SES as the example; the [SES guide](docs/providers/aws-ses.md) has the IAM policy and the rest.
@@ -130,6 +134,8 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 The provider id (`aws-ses`) and its options are unchanged. What does change:
 
 - An `endpoint` that contains a user name or a password is refused at startup.
+- `AWS_CONTAINER_CREDENTIALS_FULL_URI` and `AWS_EC2_METADATA_SERVICE_ENDPOINT` are refused when they contain a user name
+  or a password. Before, it was ignored.
 - Addresses with a quoted local part are refused.
 - Error messages are worded differently: they name options in Keycloak's current form, such as
   `--spi-email-sender--aws-ses--region`, and show the text from Amazon SES on one line, cut at 500 characters.
