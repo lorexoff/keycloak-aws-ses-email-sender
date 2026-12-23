@@ -29,7 +29,7 @@ import org.jboss.logging.Logger;
  * The life of an email sender on a server: read the options once, stop the boot when they are broken
  * and this is the sender in use, and stay out of the way otherwise.
  * <p>
- * Selecting a sender is an explicit act: {@code --spi-email-sender-provider=<id>}. Merely dropping the
+ * Selecting a sender is an explicit act: {@code --spi-email-sender--provider=<id>}. Merely dropping the
  * jar into {@code providers/} changes nothing, which is deliberate — {@link #order()} stays 0, since any
  * positive order would win Keycloak's default-provider resolution and quietly take over every realm's
  * transactional email the moment the jar landed.
@@ -145,7 +145,7 @@ public abstract class ApiEmailSenderProviderFactory<C extends SenderConfig> impl
         if (httpRetries > 0) {
             // Keycloak's shared HTTP client retries a request whose bytes already reached the wire
             // when this is set, and it cannot be opted out of per request.
-            logger.warnf("spi-connections-http-client-default-max-retries is set to %d: a retried %s request"
+            logger.warnf("spi-connections-http-client--default--max-retries is set to %d: a retried %s request"
                     + " can deliver the same email twice, because %s", httpRetries, serviceName, duplicateReason());
         }
     }
@@ -170,8 +170,8 @@ public abstract class ApiEmailSenderProviderFactory<C extends SenderConfig> impl
 
     /**
      * Which email sender the server was told to use, resolved the way Keycloak's own session factory
-     * resolves it: {@code --spi-email-sender-provider} wins, and only when it is unset does
-     * {@code --spi-email-sender-provider-default} apply. Both spellings select a provider, so a
+     * resolves it: {@code --spi-email-sender--provider} wins, and only when it is unset does
+     * {@code --spi-email-sender--provider-default} apply. Both spellings select a provider, so a
      * check that knew about only one would fail open for operators who used the other.
      */
     private static String configuredEmailSender() {

@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
- * Reads the server options of one email sender ({@code --spi-email-sender-<provider id>-<key>}), each
+ * Reads the server options of one email sender ({@code --spi-email-sender--<provider id>--<key>}), each
  * with environment variables as a fallback, tried in order.
  * <p>
  * A blank value counts as absent, in both places: docker compose's {@code KEY: ${VAR:-}} form injects an
@@ -224,7 +224,7 @@ public final class SenderOptions {
     }
 
     private String optionName(String key) {
-        return "spi-email-sender-" + providerId + "-" + key;
+        return "spi-email-sender--" + providerId + "--" + key;
     }
 
     private static boolean isPresent(String value) {

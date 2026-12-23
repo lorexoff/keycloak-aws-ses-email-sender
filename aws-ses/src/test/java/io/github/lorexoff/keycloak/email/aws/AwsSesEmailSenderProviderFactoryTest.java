@@ -58,11 +58,11 @@ class AwsSesEmailSenderProviderFactoryTest {
 
     private static final String REGION_OPTION = "keycloak.emailSender.aws-ses.region";
 
-    /** What {@code --spi-email-sender-provider} / {@code KC_SPI_EMAIL_SENDER_PROVIDER} lands in. */
+    /** What {@code --spi-email-sender--provider} / {@code KC_SPI_EMAIL_SENDER__PROVIDER} lands in. */
     private static final String SELECTED_EMAIL_SENDER = "keycloak.emailSender.provider";
 
     /**
-     * What {@code --spi-email-sender-provider-default} lands in. Keycloak's own resolution falls back
+     * What {@code --spi-email-sender--provider-default} lands in. Keycloak's own resolution falls back
      * to it when {@code provider} is unset, so it selects this sender just as effectively.
      */
     private static final String DEFAULT_EMAIL_SENDER = "keycloak.emailSender.provider.default";
@@ -154,7 +154,7 @@ class AwsSesEmailSenderProviderFactoryTest {
 
     /**
      * The same quiet start when the <em>default</em> provider names someone else. A check that read
-     * only {@code --spi-email-sender-provider} gets this branch right by accident;
+     * only {@code --spi-email-sender--provider} gets this branch right by accident;
      * {@link #failsTheBootWhenItIsTheDefaultSenderAndCannotBeConfigured()} is where the same check
      * gets it wrong in the direction that matters.
      */
@@ -185,8 +185,8 @@ class AwsSesEmailSenderProviderFactoryTest {
     }
 
     /**
-     * {@code --spi-email-sender-provider-default=aws-ses} selects this sender exactly as
-     * {@code --spi-email-sender-provider=aws-ses} does: Keycloak's session factory resolves the
+     * {@code --spi-email-sender--provider-default=aws-ses} selects this sender exactly as
+     * {@code --spi-email-sender--provider=aws-ses} does: Keycloak's session factory resolves the
      * default provider whenever the explicit one is unset. A fail-closed check that read only the
      * explicit setting would let such a server boot with a broken SES configuration and report it,
      * for the first time, to a user waiting for a password-reset mail.

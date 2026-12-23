@@ -118,7 +118,7 @@ class AwsSesConfigTest {
         SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
                 () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
-        assertThat(thrown.getMessage(), containsString("--spi-email-sender-aws-ses-region"));
+        assertThat(thrown.getMessage(), containsString("--spi-email-sender--aws-ses--region"));
         assertThat(thrown.getMessage(), containsString("AWS_REGION"));
     }
 
@@ -306,7 +306,7 @@ class AwsSesConfigTest {
         assertThat(thrown.getMessage(), containsString("must be positive"));
         // The option is named in the message: an operator reading a boot failure should not have to
         // guess which of the two timeouts they mistyped.
-        assertThat(thrown.getMessage(), containsString("spi-email-sender-aws-ses-" + timeoutOption));
+        assertThat(thrown.getMessage(), containsString("spi-email-sender--aws-ses--" + timeoutOption));
     }
 
     /**
@@ -381,7 +381,7 @@ class AwsSesConfigTest {
         SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
                 () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
-        assertThat(thrown.getMessage(), containsString("spi-email-sender-aws-ses-" + timeoutOption));
+        assertThat(thrown.getMessage(), containsString("spi-email-sender--aws-ses--" + timeoutOption));
         assertThat(thrown.getMessage(), containsString(value));
     }
 

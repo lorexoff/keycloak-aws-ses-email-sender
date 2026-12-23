@@ -26,7 +26,7 @@ import io.github.lorexoff.keycloak.email.core.Timeouts;
 /**
  * Server-wide configuration of the SES sender, resolved once at boot.
  * <p>
- * Everything here is an SPI option ({@code --spi-email-sender-aws-ses-<key>}) with an AWS-standard
+ * Everything here is an SPI option ({@code --spi-email-sender--aws-ses--<key>}) with an AWS-standard
  * environment variable as a fallback, so a server already configured the way every other AWS tool on
  * the box is configured needs no Keycloak-specific settings at all.
  * <p>
@@ -70,7 +70,7 @@ public final class AwsSesConfig implements SenderConfig {
         String region = options.optional("region", "AWS_REGION", "AWS_DEFAULT_REGION");
         if (region == null) {
             throw new SenderConfigurationException("No AWS region configured for the Amazon SES email sender."
-                    + " Set --spi-email-sender-aws-ses-region, or AWS_REGION in the server environment."
+                    + " Set --spi-email-sender--aws-ses--region, or AWS_REGION in the server environment."
                     + " SES identities are per region: a verified domain in one region does not exist in another.");
         }
         if (!AwsRegion.isValid(region)) {

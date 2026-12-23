@@ -31,7 +31,7 @@ import org.keycloak.email.EmailException;
  * <p>
  * The last one is only as strong as the client underneath. {@code KeycloakHttpTransport} runs on the
  * server's shared Apache client, which installs a retry handler of its own and turns it into a
- * resend-after-send when {@code spi-connections-http-client-default-max-retries} is set; that cannot
+ * resend-after-send when {@code spi-connections-http-client--default--max-retries} is set; that cannot
  * be opted out of per request, so a sender's factory warns at startup when it sees it.
  */
 public interface HttpTransport {

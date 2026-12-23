@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 - An `endpoint` that contains a user name or a password is refused at startup, because the startup log prints it.
 - Error text from Amazon SES is shown on one line and cut at 500 characters.
 - Control characters in the From and Reply-To display names are replaced with a space.
+- Error messages and warnings name the options in Keycloak's current form, such as
+  `--spi-email-sender--aws-ses--region`.
 
 ## [1.0.1] - 2026-12-21
 

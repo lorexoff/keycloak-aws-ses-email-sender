@@ -65,12 +65,12 @@ class SenderOptionsTest {
     @Test
     void saysWhatToSetWhenARequiredOptionIsMissing() {
         assertThat(failure(() -> options.required("domain")),
-                is("No domain configured for the Example Mail email sender. Set --spi-email-sender-example-domain"));
+                is("No domain configured for the Example Mail email sender. Set --spi-email-sender--example--domain"));
         assertThat(failure(() -> options.requiredSecret("api-key", "FIRST", "SECOND")),
-                is("No api-key configured for the Example Mail email sender. Set --spi-email-sender-example-api-key,"
+                is("No api-key configured for the Example Mail email sender. Set --spi-email-sender--example--api-key,"
                         + " or FIRST or SECOND in the server environment"));
         assertThat(failure(() -> options.oneOf("region", List.of("eu", "us"), null)),
-                containsString("--spi-email-sender-example-region"));
+                containsString("--spi-email-sender--example--region"));
     }
 
     @Test
@@ -82,7 +82,7 @@ class SenderOptionsTest {
 
         configured.put("region", "evil.example.com/");
         assertThat(failure(() -> options.oneOf("region", List.of("eu", "us"), "us")),
-                is("spi-email-sender-example-region must be one of eu, us, but is 'evil.example.com/'"));
+                is("spi-email-sender--example--region must be one of eu, us, but is 'evil.example.com/'"));
     }
 
     @Test
@@ -111,7 +111,7 @@ class SenderOptionsTest {
                 assertThrows(SenderConfigurationException.class, () -> options.requiredSecret("api-key"));
 
         assertThat(thrown.getMessage(),
-                is("spi-email-sender-example-api-key contains a character that is not printable ASCII"));
+                is("spi-email-sender--example--api-key contains a character that is not printable ASCII"));
         assertThat(thrown.getCause(), is(nullValue()));
     }
 
@@ -138,7 +138,7 @@ class SenderOptionsTest {
 
         assertThat(message, containsString(reason));
         assertThat(message, containsString("'" + url + "'"));
-        assertThat(message, containsString("spi-email-sender-example-endpoint"));
+        assertThat(message, containsString("spi-email-sender--example--endpoint"));
     }
 
     /** The endpoint is logged at startup, and the errors are too. */
@@ -171,7 +171,7 @@ class SenderOptionsTest {
     void refusesAnUnusableTimeout(String value, String reason) {
         configured.put("read-timeout", value);
 
-        assertThat(failure(options::timeouts), containsString("spi-email-sender-example-read-timeout " + reason));
+        assertThat(failure(options::timeouts), containsString("spi-email-sender--example--read-timeout " + reason));
     }
 
     private static String failure(Executable executable) {

@@ -96,7 +96,7 @@ class ApiEmailSenderTest {
     void warnsAboutRetriesUnlessTheServiceRecognisesARepeatedRequest() {
         System.setProperty(MAX_RETRIES, "3");
 
-        assertThat(startupLog(new ExampleFactory(true)), hasItem("WARN spi-connections-http-client-default-max-retries"
+        assertThat(startupLog(new ExampleFactory(true)), hasItem("WARN spi-connections-http-client--default--max-retries"
                 + " is set to 3: a retried Example Mail request can deliver the same email twice, because the Example Mail"
                 + " API has no idempotency key"));
         assertThat(startupLog(new ExampleFactory(false)).stream().filter(line -> line.startsWith("WARN")).toList(),
