@@ -21,6 +21,8 @@ All notable changes to this project are documented here. The format follows
   `messages.mime` API with tracking switched off.
 - Postmark email sender, provider id `postmark`: see [docs/providers/postmark.md](docs/providers/postmark.md).
 - `google-workspace` email sender: the Gmail API, as a Google Workspace user, without a stored secret on GKE.
+- A `microsoft-365` email sender (`keycloak-email-sender-microsoft-365-<version>.jar`) that sends realm email from an
+  Exchange Online mailbox through Microsoft Graph, with workload identity federation or a client secret.
 
 ### Changed
 

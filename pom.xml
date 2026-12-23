@@ -34,6 +34,7 @@
         <module>mailgun</module>
         <module>postmark</module>
         <module>google-workspace</module>
+        <module>microsoft-365</module>
         <module>integration-tests</module>
     </modules>
 
