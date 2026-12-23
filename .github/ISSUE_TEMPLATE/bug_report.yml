@@ -5,27 +5,34 @@ body:
   - type: markdown
     attributes:
       value: |
-        Security problems go through [private reporting](https://github.com/lorexoff/keycloak-aws-ses-email-sender/security/advisories/new), not here.
+        Security problems go through [private reporting](https://github.com/lorexoff/keycloak-email-senders/security/advisories/new), not here.
         Please remove email addresses, account ids and credentials from anything you paste.
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Provider id
+      options: [aws-ses, microsoft-365, google-workspace, sendgrid, mailgun, postmark, resend]
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
       label: Extension version
-      placeholder: 1.0.1
+      placeholder: 1.1.0
     validations:
       required: true
   - type: input
     id: keycloak
     attributes:
       label: Keycloak version
-      placeholder: 26.8.3
+      placeholder: 26.8.4
     validations:
       required: true
-  - type: dropdown
+  - type: input
     id: platform
     attributes:
       label: Where Keycloak runs
-      options: [EKS with IRSA, EKS Pod Identity, ECS, EC2, Outside AWS, Other]
+      placeholder: EKS, GKE, AKS, ECS, a virtual machine, ...
     validations:
       required: true
   - type: textarea

@@ -34,7 +34,7 @@ message.
 
 Download `keycloak-email-sender-mailgun-<version>.jar` from the
 [latest release](https://github.com/lorexoff/keycloak-email-senders/releases/latest) into Keycloak's `providers/`
-directory, then select the provider and start the server:
+directory. Each release lists the jar's SHA-256. Then select the provider and start the server:
 
 ```bash
 bin/kc.sh build --spi-email-sender--provider=mailgun
@@ -60,8 +60,8 @@ All options are set as `--spi-email-sender--mailgun--<name>`, or as the environm
 | `domain` | `MAILGUN_DOMAIN` | **required** | Sending domain, a host name such as `mg.example.com`. |
 | `region` | | `us` | `us`, `eu` or `au`, the region the domain was created in. |
 | `endpoint` | | the region's host | Overrides `https://api.mailgun.net`, `https://api.eu.mailgun.net` or `https://api.au.mailgun.net`. |
-| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection. |
-| `read-timeout` | | `10000` | Milliseconds to wait for the response. |
+| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection, for each request. |
+| `read-timeout` | | `10000` | Milliseconds to wait for the response, for each request. Kept short on purpose, because the send runs inside a Keycloak transaction. |
 
 ## Realm email settings
 
@@ -69,9 +69,9 @@ All options are set as `--spi-email-sender--mailgun--<name>`, or as the environm
 |---|---|
 | From, From display name | `From` header of the message |
 | Reply to, Reply to display name | `Reply-To` header, defaulting to From as with SMTP |
-| Envelope from | Ignored, with one warning in the log: Mailgun sets the SMTP envelope sender itself |
+| Envelope from | Ignored, with one warning per server: Mailgun sets the SMTP envelope sender itself |
 | Connection timeout, Timeout | Take precedence over `connect-timeout` and `read-timeout` when set |
-| Host, Port, Authentication, SSL, StartTLS | Ignored. The console requires a Host: any placeholder works. |
+| Host, Port, Authentication, SSL, StartTLS | Ignored, because there is no SMTP connection. The console requires a Host: any placeholder works. |
 
 ## Permissions
 
@@ -94,11 +94,14 @@ everything in the account, for every domain.
 - **Region.** The `region` must be the domain's. Mailgun states that message data stays in its region, and that
   some account data, including API keys except AU ones, is replicated globally. AU is available by contract only.
 - **Size.** Mailgun's maximum message size is 25 MB.
-- **One attempt per email.** Mailgun documents no idempotency key. Rate limits (HTTP 420 and 429) and server errors
-  are reported as temporary and not retried. If `spi-connections-http-client--default--max-retries` is set,
-  Keycloak's HTTP client can repeat a request and deliver the email twice; the provider warns at startup.
+- **One attempt per email.** Mailgun documents no idempotency key, and rate limits (HTTP 420 and 429) and server errors
+  are reported as temporary. The provider never sends a message again. If
+  `spi-connections-http-client--default--max-retries` is set, Keycloak's shared HTTP client can repeat a request and
+  deliver the email twice; the provider logs a warning at startup.
 - **Internationalised domains** in addresses are refused; configure the `xn--…` form.
-- **Not tried with a real Mailgun account.** The provider is tested against a stub built from the documentation.
+- **Not tried with a real account.** The provider is tested against a stub of the documented API.
+
+To report a vulnerability, see [SECURITY.md](../../SECURITY.md).
 
 ## Troubleshooting
 

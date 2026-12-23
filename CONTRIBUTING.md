@@ -21,13 +21,18 @@ install is `<module>/target/keycloak-email-sender-<module>-<version>.jar`: it co
 the service's package.
 
 The tests in `integration-tests` download the Keycloak distribution from Maven Central, start it with the packaged
-jar deployed, and check the signed request that reaches a stub of the SES API. They need no AWS account. Run them with
-`mvn verify` from the root, because they test the jar that the build has just packaged.
+jar deployed, and check the request that reaches a stub of the service's API. They need no account with any email
+service. Run them with `mvn verify` from the root, because they test the jar that the build has just packaged.
+
+## Adding a service
+
+Open an issue first. Then follow the recipe and the design rules in [AGENTS.md](AGENTS.md), and write the service's
+guide from [docs/providers/_template.md](docs/providers/_template.md).
 
 ## Pull requests
 
 - One concern per pull request, with tests that fail without the change.
-- Keep the jar free of extra dependencies: use what Keycloak already ships, in `provided` scope.
+- Keep each jar free of extra dependencies: use what Keycloak already ships, in `provided` scope.
 - Behaviour that is visible to users goes into [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
 - CI (`mvn verify`) must be green.
 

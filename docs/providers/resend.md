@@ -32,7 +32,7 @@ bodies go as separate fields, and Resend builds the message.
 
 Download `keycloak-email-sender-resend-<version>.jar` from the
 [latest release](https://github.com/lorexoff/keycloak-email-senders/releases/latest) into Keycloak's `providers/`
-directory, then select the provider and build the server:
+directory. Each release lists the jar's SHA-256. Then select the provider and build the server:
 
 ```bash
 bin/kc.sh build --spi-email-sender--provider=resend
@@ -40,10 +40,14 @@ export RESEND_API_KEY=...   # from your secret store
 bin/kc.sh start --optimized
 ```
 
-In a container, add the jar and run `kc.sh build` in the image, and give the running container the key from a secret:
+**Test connection** in the realm's email settings sends a real email through Resend.
+
+### Container image
 
 ```dockerfile
+# syntax=docker/dockerfile:1
 FROM quay.io/keycloak/keycloak:26.8.4 AS builder
+# Replace <version> and <sha256> with the values of the release you install.
 ADD --chmod=644 --checksum=sha256:<sha256> \
     https://github.com/lorexoff/keycloak-email-senders/releases/download/v<version>/keycloak-email-sender-resend-<version>.jar \
     /opt/keycloak/providers/
@@ -55,26 +59,31 @@ COPY --from=builder /opt/keycloak/ /opt/keycloak/
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
 ```
 
+At run time, set `RESEND_API_KEY` from your platform's secret store.
+
 ## Configuration
 
-| Option | Environment fallback | Default | Meaning |
+All options are set as `--spi-email-sender--resend--<name>`, or as the environment variable
+`KC_SPI_EMAIL_SENDER__RESEND__<NAME>`.
+
+| Option | Environment fallback | Default | Description |
 |---|---|---|---|
-| `--spi-email-sender--resend--api-key` | `RESEND_API_KEY` | none, required | The API key. |
-| `--spi-email-sender--resend--endpoint` | | `https://api.resend.com` | Base URL of the API, for a stub or a gateway. |
-| `--spi-email-sender--resend--connect-timeout` | | `10000` | Milliseconds to open the connection. |
-| `--spi-email-sender--resend--read-timeout` | | `10000` | Milliseconds to wait for the response. |
+| `api-key` | `RESEND_API_KEY` | **required** | The API key. |
+| `endpoint` | | `https://api.resend.com` | Base URL of the API, for a stub or a gateway. |
+| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection, for each request. |
+| `read-timeout` | | `10000` | Milliseconds to wait for the response, for each request. Kept short on purpose, because the send runs inside a Keycloak transaction. |
 
 Prefer the environment variable: a key given on the command line shows in the process list.
 
 ## Realm email settings
 
-| Setting | With this provider |
+| Realm setting | What it does with Resend |
 |---|---|
-| *From*, *From display name* | Sent as `from`. The address must be on a verified domain. |
-| *Reply to*, *Reply to display name* | Sent as `reply_to`; the *From* values when empty. |
-| *Envelope from* | **Ignored**, with one warning per server. Resend sets the Return-Path from the domain's own [return path subdomain](https://resend.com/docs/dashboard/domains/custom-return-path), `send` by default. |
-| *Connection timeout*, *Timeout* | Override the server's timeouts when set. |
-| *Host*, port, encryption, authentication | Ignored. The Admin Console still requires a *Host*: enter any placeholder. |
+| From, From display name | `from`. The address must be on a verified domain. |
+| Reply to, Reply to display name | `reply_to`, defaulting to From as with SMTP |
+| Envelope from | Ignored, with one warning per server: Resend sets the Return-Path from the domain's own [return path subdomain](https://resend.com/docs/dashboard/domains/custom-return-path), `send` by default. |
+| Connection timeout, Timeout | Take precedence over `connect-timeout` and `read-timeout` when set |
+| Host, Port, Authentication, SSL, StartTLS | Ignored, because there is no SMTP connection. The console requires a Host: any placeholder works. |
 
 **Test connection** sends a real email through Resend.
 
@@ -86,7 +95,7 @@ includes convincing password reset messages, but it cannot read sent email, cont
 
 ## Limits and behaviour to know
 
-- **One request per email.** The provider never retries. Each request carries a new
+- **One attempt per email.** The provider never sends a message again. Each request carries a new
   [`Idempotency-Key`](https://resend.com/docs/dashboard/emails/idempotency-keys), so a request that Keycloak's HTTP
   client repeats (`max-retries`) does not become a second email.
 - **Rate and quota.** 10 requests per second per team by default, shared by all its keys. Free accounts have 100
@@ -106,8 +115,9 @@ includes convincing password reset messages, but it cannot read sent email, cont
 - **Testing.** There is no sandbox. The addresses `delivered@resend.dev`, `bounced@resend.dev`,
   `complained@resend.dev` and `suppressed@resend.dev`
   [simulate events](https://resend.com/docs/dashboard/emails/send-test-emails) and count against the quota.
-- **Not tried with a real account.** The provider was built from the documentation and tested against a stub of the
-  API.
+- **Not tried with a real account.** The provider is tested against a stub of the documented API.
+
+To report a vulnerability, see [SECURITY.md](../../SECURITY.md).
 
 ## Troubleshooting
 

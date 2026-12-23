@@ -34,7 +34,7 @@ SendGrid builds the MIME message from them, so headers and encodings are SendGri
 
 **1. Install the provider.** Download `keycloak-email-sender-sendgrid-<version>.jar` from the
 [latest release](https://github.com/lorexoff/keycloak-email-senders/releases/latest) into Keycloak's
-`providers/` directory.
+`providers/` directory. Each release lists the jar's SHA-256.
 
 **2. Select it and build the server.**
 
@@ -54,7 +54,7 @@ as `sendgrid`. **Test connection** then sends a real email through SendGrid.
 
 ## Configuration
 
-Every option is `--spi-email-sender--sendgrid--<name>`, or the environment variable
+All options are set as `--spi-email-sender--sendgrid--<name>`, or as the environment variable
 `KC_SPI_EMAIL_SENDER__SENDGRID__<NAME>`.
 
 | Option | Environment fallback | Default | Description |
@@ -62,8 +62,8 @@ Every option is `--spi-email-sender--sendgrid--<name>`, or the environment varia
 | `api-key` | `SENDGRID_API_KEY` | **required** | API key with Mail Send only. |
 | `region` | | `global` | `global` (`https://api.sendgrid.com`) or `eu` (`https://api.eu.sendgrid.com`). |
 | `endpoint` | | the region's host | Overrides the host, for a proxy or a test stub. `/v3/mail/send` is appended. |
-| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection. |
-| `read-timeout` | | `10000` | Milliseconds to wait for the response. |
+| `connect-timeout` | | `10000` | Milliseconds to wait for the TCP connection, for each request. |
+| `read-timeout` | | `10000` | Milliseconds to wait for the response, for each request. Kept short on purpose, because the send runs inside a Keycloak transaction. |
 
 ## Realm email settings
 
@@ -72,8 +72,8 @@ Every option is `--spi-email-sender--sendgrid--<name>`, or the environment varia
 | From, From display name | `from`. Must match a verified Sender Identity. |
 | Reply to, Reply to display name | `reply_to`, defaulting to From as with SMTP. |
 | Envelope from | Ignored, with one warning per server: SendGrid sets the envelope sender and receives the bounces. |
-| Connection timeout, Timeout | Take precedence over `connect-timeout` and `read-timeout` when set. |
-| Host, Port, Authentication, SSL, StartTLS | Ignored. The console requires a Host: any placeholder works. |
+| Connection timeout, Timeout | Take precedence over `connect-timeout` and `read-timeout` when set |
+| Host, Port, Authentication, SSL, StartTLS | Ignored, because there is no SMTP connection. The console requires a Host: any placeholder works. |
 
 ## Permissions
 
@@ -97,12 +97,13 @@ domain: store it as a secret, and delete and replace it if it leaks.
 - **Size.** SendGrid limits a message to 30 MB.
 - **Non-ASCII.** SendGrid states that Unicode is not supported in the `from` field. Whether that includes the
   display name is not documented and was not tried with a real account.
-- **One attempt per email.** The API documents no idempotency key. A request is never resent, and a 429 or 5xx is
-  reported as temporary. If `spi-connections-http-client--default--max-retries` is set, Keycloak's HTTP client can
-  repeat a request and send the email twice; the provider warns at startup.
+- **One attempt per email.** The API documents no idempotency key, and a 429 or 5xx is reported as temporary. The
+  provider never sends a message again. If `spi-connections-http-client--default--max-retries` is set, Keycloak's shared
+  HTTP client can repeat a request and deliver the email twice; the provider logs a warning at startup.
 - **Accepted is not delivered.** The server log records the `X-Message-ID` at DEBUG level.
+- **Not tried with a real account.** The provider is tested against a stub of the documented API.
 
-**Not tried with a real SendGrid account:** the provider was tested against a stub of the documented API.
+To report a vulnerability, see [SECURITY.md](../../SECURITY.md).
 
 ## Troubleshooting
 
