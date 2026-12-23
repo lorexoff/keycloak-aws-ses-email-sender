@@ -26,5 +26,5 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      # Unit tests, then the integration test against a real Keycloak distribution.
+      # Every module's unit tests, then the integration tests of the packaged jars on a real Keycloak distribution.
       - run: mvn -B -ntp verify
