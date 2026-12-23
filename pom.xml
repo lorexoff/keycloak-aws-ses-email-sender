@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  ~ Copyright 2026 The keycloak-aws-ses-email-sender authors
+  ~ Copyright 2026 The keycloak-email-senders authors
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");
   ~ you may not use this file except in compliance with the License.
@@ -19,12 +19,18 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.github.lorexoff</groupId>
-    <artifactId>keycloak-aws-ses-email-sender</artifactId>
-    <version>1.0.1</version>
-    <packaging>jar</packaging>
+    <artifactId>keycloak-email-senders-parent</artifactId>
+    <version>2.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
 
-    <name>Keycloak Amazon SES email sender</name>
-    <description>Keycloak email sender provider that sends through the Amazon SES v2 API with SigV4 and the AWS credential chain.</description>
+    <name>Keycloak email senders</name>
+    <description>Keycloak email sender providers that deliver realm email through the HTTP API of an email service.</description>
+
+    <modules>
+        <module>core</module>
+        <module>aws-ses</module>
+        <module>integration-tests</module>
+    </modules>
 
     <licenses>
         <license>
@@ -66,11 +72,24 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <dependency>
+                <groupId>io.github.lorexoff</groupId>
+                <artifactId>keycloak-email-sender-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.lorexoff</groupId>
+                <artifactId>keycloak-email-sender-core</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+                <scope>test</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
     <dependencies>
-        <!-- Everything below is supplied by the Keycloak server at runtime: nothing is bundled. -->
+        <!-- Shared by every module. Everything in provided scope is supplied by the Keycloak server at
+             runtime: nothing of it is bundled. -->
         <dependency>
             <groupId>org.keycloak</groupId>
             <artifactId>keycloak-services</artifactId>
@@ -143,71 +162,80 @@
             <version>3.0</version>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.keycloak.testframework</groupId>
-            <artifactId>keycloak-test-framework-core</artifactId>
-            <version>${keycloak.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.keycloak.testframework</groupId>
-            <artifactId>keycloak-test-framework-remote</artifactId>
-            <version>${keycloak.version}</version>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
 
     <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.16.0</version>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.7.0</version>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-jar-plugin</artifactId>
-                <version>3.5.1</version>
-            </plugin>
-            <!-- The integration test lives in src/it/java and is compiled with the unit tests, but only
-                 failsafe (mvn verify) runs it: it boots a real Keycloak distribution. -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <version>3.9.0</version>
-                <executions>
-                    <execution>
-                        <id>add-it-sources</id>
-                        <phase>generate-test-sources</phase>
-                        <goals>
-                            <goal>add-test-source</goal>
-                        </goals>
-                        <configuration>
-                            <sources>
-                                <source>src/it/java</source>
-                            </sources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.7.0</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>integration-test</goal>
-                            <goal>verify</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.16.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.7.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>3.5.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <version>3.7.0</version>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>integration-test</goal>
+                                <goal>verify</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+                <!-- Makes a service's jar the single file a user installs: the core classes go into it, moved
+                     into the service's own package so that the jars of several services can sit in the same
+                     providers/ directory. A service module declares this plugin and sets the
+                     core.relocation property; everything else is here. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-shade-plugin</artifactId>
+                    <version>3.6.2</version>
+                    <executions>
+                        <execution>
+                            <phase>package</phase>
+                            <goals>
+                                <goal>shade</goal>
+                            </goals>
+                            <configuration>
+                                <artifactSet>
+                                    <includes>
+                                        <include>io.github.lorexoff:keycloak-email-sender-core</include>
+                                    </includes>
+                                </artifactSet>
+                                <filters>
+                                    <!-- Its classes only: its manifest and Maven metadata describe another artifact. -->
+                                    <filter>
+                                        <artifact>io.github.lorexoff:keycloak-email-sender-core</artifact>
+                                        <includes>
+                                            <include>io/github/lorexoff/**</include>
+                                        </includes>
+                                    </filter>
+                                </filters>
+                                <relocations>
+                                    <relocation>
+                                        <pattern>io.github.lorexoff.keycloak.email.core</pattern>
+                                        <shadedPattern>${core.relocation}</shadedPattern>
+                                    </relocation>
+                                </relocations>
+                                <useDependencyReducedPomInJar>true</useDependencyReducedPomInJar>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
     </build>
 </project>

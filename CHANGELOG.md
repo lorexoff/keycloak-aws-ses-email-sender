@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The project is now `keycloak-email-senders`, and the jar is `keycloak-email-sender-aws-ses-<version>.jar`. **When you
+  upgrade, delete the old `keycloak-aws-ses-email-sender-<version>.jar` from `providers/`**: both jars register the
+  `aws-ses` provider. The provider id, its options and its behaviour are unchanged.
 - Built and tested against Keycloak 26.8.4.
 
 ## [1.0.1] - 2026-12-21
