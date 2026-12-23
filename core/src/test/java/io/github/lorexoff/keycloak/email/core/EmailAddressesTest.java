@@ -93,10 +93,16 @@ class EmailAddressesTest {
                 is("Rejected: <address redacted>, sorry"));
     }
 
-    /** An apostrophe can belong to the address, so the opening quote goes with it. */
-    @Test
-    void redactsAnAddressInSingleQuotes() {
-        assertThat(EmailAddresses.redact("Rejected 'user@example.com'"), is("Rejected <address redacted>'"));
+    /** Services quote an address this way in ordinary error texts. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "'user@example.com'",
+            "'o'brien@example.com'",
+            "'\"a,b\"@example.com'",
+            "'first.\"a,b\".last@example.com'"})
+    void keepsTheSingleQuotesAroundAnAddress(String quoted) {
+        assertThat(EmailAddresses.redact("The user " + quoted + " is invalid."),
+                is("The user '<address redacted>' is invalid."));
     }
 
     @Test
