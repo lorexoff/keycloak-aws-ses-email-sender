@@ -94,7 +94,7 @@ includes convincing password reset messages, but it cannot read sent email, cont
   [quotas and limits](https://resend.com/docs/knowledge-base/account-quotas-and-limits).
 - **Suppressed recipients.** Resend [skips sending](https://resend.com/docs/dashboard/emails/email-suppressions) to
   addresses on the team's suppression list (hard bounces, spam complaints, manual entries), across all domains.
-  The documentation does not say what the send request answers then; expect it to succeed, so that Keycloak reports
+  Resend does not document what the send request answers then. If it succeeds, Keycloak reports
   no error for an email that never arrives. Check the logs and suppression list in the Resend dashboard.
 - **Text part.** For an HTML-only email the provider sends an empty `text`, because Resend otherwise
   generates a text part from the HTML.
