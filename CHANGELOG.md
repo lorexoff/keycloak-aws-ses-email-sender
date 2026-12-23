@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
 ### Security
 
 - Email addresses with a quoted local part, such as `"a,b"@example.com`, are refused. The quotes can hide a second
@@ -62,6 +64,7 @@ All notable changes to this project are documented here. The format follows
   API, signed with SigV4, using the standard AWS credential chain (environment, system properties, profile, web
   identity, ECS and EKS Pod Identity container credentials, EC2 IMDSv2).
 
-[Unreleased]: https://github.com/lorexoff/keycloak-email-senders/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/lorexoff/keycloak-email-senders/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/lorexoff/keycloak-email-senders/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/lorexoff/keycloak-email-senders/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/lorexoff/keycloak-email-senders/releases/tag/v1.0.0
