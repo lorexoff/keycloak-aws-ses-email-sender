@@ -13,11 +13,16 @@ You need JDK 21 and Maven.
 
 ```bash
 mvn test     # unit tests
-mvn verify   # unit tests plus the integration test on a real Keycloak distribution
+mvn verify   # unit tests plus the integration tests on a real Keycloak distribution
 ```
 
-The integration test downloads the Keycloak distribution from Maven Central, starts it with the provider
-deployed, and checks the signed request that reaches a stub of the SES API. It needs no AWS account.
+`core` holds the code every email service needs, and each service has its own module, such as `aws-ses`. The jar to
+install is `<module>/target/keycloak-email-sender-<module>-<version>.jar`: it contains the core classes, relocated into
+the service's package.
+
+The tests in `integration-tests` download the Keycloak distribution from Maven Central, start it with the packaged
+jar deployed, and check the signed request that reaches a stub of the SES API. They need no AWS account. Run them with
+`mvn verify` from the root, because they test the jar that the build has just packaged.
 
 ## Pull requests
 
@@ -28,6 +33,8 @@ deployed, and checks the signed request that reaches a stub of the SES API. It n
 
 ## Releases
 
-Maintainers release by bumping the version in `pom.xml`, updating the changelog, and pushing a `vX.Y.Z` tag. The
-release workflow builds and tests the jar, publishes it with its SHA-256, and attaches a signed build provenance
-attestation, which you can check with `gh attestation verify <jar> --repo lorexoff/keycloak-aws-ses-email-sender`.
+All modules share one version. Maintainers release by setting it with
+`mvn versions:set -DnewVersion=X.Y.Z -DgenerateBackupPoms=false`, updating the changelog, and pushing a `vX.Y.Z` tag.
+The release workflow builds and tests the project, publishes the jar of every service with its SHA-256, and attaches a
+signed build provenance attestation to each, which you can check with
+`gh attestation verify <jar> --repo lorexoff/keycloak-email-senders`.

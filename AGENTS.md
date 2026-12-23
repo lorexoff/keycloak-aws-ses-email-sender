@@ -13,9 +13,10 @@ server handles password resets and account activation with them, so correctness 
 JDK 21 and Maven. The code compiles for Java 17.
 
 ```bash
-mvn test                          # unit tests, a few seconds
-mvn test -Dtest=SesClientTest     # one class
-mvn verify                        # unit tests plus the integration tests on a real Keycloak distribution
+mvn test                    # unit tests of every module, a few seconds
+mvn test -pl aws-ses -am    # one module and what it depends on
+mvn test -pl aws-ses -am -Dtest=SesClientTest -Dsurefire.failIfNoSpecifiedTests=false    # one class
+mvn verify                  # unit tests plus the integration tests on a real Keycloak distribution
 ```
 
 - Run targeted tests while you work, and `mvn verify` once when the change is complete. CI runs it on every pull
@@ -29,9 +30,22 @@ Maintainers' machines: run Maven on the remote Docker context `macb`, not on the
 that host while a build runs and release it afterwards, also on failure. Copy the sources into the container with
 `git archive | docker cp`; do not use bind mounts.
 
+## Modules
+
+- `core`: what every email service needs. It names no service: the service's display name is a parameter.
+- One module per service, such as `aws-ses`, named after its provider id. Its artifact is
+  `keycloak-email-sender-<module>`, and its jar is the one file a user installs.
+- `integration-tests`: runs each service's packaged jar in a real Keycloak. It is never released.
+
+To add a service, create its module with the shade plugin and a `core.relocation` property inside its own package
+(`<service package>.internal.core`), then add one dependency and one IT class to `integration-tests`. The IT calls
+`ServiceJar.assertDeployedWithRelocatedCore`, which proves that the server ran the released jar. The release workflow
+publishes the new jar without a change.
+
 ## Design rules
 
-- **No vendor SDK and no bundled dependency.** Use only libraries that Keycloak ships, in `provided` scope.
+- **No vendor SDK and no bundled dependency.** Use only libraries that Keycloak ships, in `provided` scope. A
+  service's jar contains its own classes and the relocated core, nothing else.
 - **No secret in the realm's email settings.** Realm settings are stored in the database and exported with the realm.
   Secrets come from server options or environment variables. Where the service supports it, authenticate with the
   platform's identity and store no secret at all.

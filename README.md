@@ -228,6 +228,14 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 mvn verify
 ```
 
+The jar to install is `aws-ses/target/keycloak-email-sender-aws-ses-<version>.jar`. The build has three modules:
+
+| Module | Content |
+|---|---|
+| `core` | What every email service needs: the message, the address checks and the HTTP transport. Not installed on its own. |
+| `aws-ses` | The Amazon SES sender. Its jar contains the core classes, relocated into its own package. |
+| `integration-tests` | Runs the packaged jar in a real Keycloak distribution. Not released. |
+
 `mvn test` runs the unit tests. `mvn verify` also runs the integration test, which starts a real
 Keycloak 26.8.4 distribution with this provider deployed (Keycloak test framework) and checks the signed
 request that reaches a stub of the SES API. It needs JDK 21 and network access to Maven Central. No AWS
