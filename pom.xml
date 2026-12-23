@@ -19,12 +19,16 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.github.lorexoff</groupId>
-    <artifactId>keycloak-aws-ses-email-sender</artifactId>
-    <version>1.0.1</version>
-    <packaging>jar</packaging>
+    <artifactId>keycloak-email-senders-parent</artifactId>
+    <version>2.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
 
-    <name>Keycloak Amazon SES email sender</name>
-    <description>Keycloak email sender provider that sends through the Amazon SES v2 API with SigV4 and the AWS credential chain.</description>
+    <name>Keycloak email senders</name>
+    <description>Keycloak email sender providers that deliver realm email through the HTTP API of an email service.</description>
+
+    <modules>
+        <module>aws-ses</module>
+    </modules>
 
     <licenses>
         <license>
@@ -70,7 +74,8 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- Everything below is supplied by the Keycloak server at runtime: nothing is bundled. -->
+        <!-- Shared by every module. Everything in provided scope is supplied by the Keycloak server at
+             runtime: nothing of it is bundled. -->
         <dependency>
             <groupId>org.keycloak</groupId>
             <artifactId>keycloak-services</artifactId>
@@ -143,18 +148,6 @@
             <version>3.0</version>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.keycloak.testframework</groupId>
-            <artifactId>keycloak-test-framework-core</artifactId>
-            <version>${keycloak.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.keycloak.testframework</groupId>
-            <artifactId>keycloak-test-framework-remote</artifactId>
-            <version>${keycloak.version}</version>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
 
     <build>
@@ -173,40 +166,6 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.5.1</version>
-            </plugin>
-            <!-- The integration test lives in src/it/java and is compiled with the unit tests, but only
-                 failsafe (mvn verify) runs it: it boots a real Keycloak distribution. -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <version>3.9.0</version>
-                <executions>
-                    <execution>
-                        <id>add-it-sources</id>
-                        <phase>generate-test-sources</phase>
-                        <goals>
-                            <goal>add-test-source</goal>
-                        </goals>
-                        <configuration>
-                            <sources>
-                                <source>src/it/java</source>
-                            </sources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.7.0</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>integration-test</goal>
-                            <goal>verify</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>
