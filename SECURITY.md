@@ -4,9 +4,9 @@
 
 | Version | Supported |
 |---|---|
-| 2.0.x, latest release | ✅ |
-| 1.0.1 | ⛔ Superseded, upgrade to 2.0.x |
-| 1.0.0 | ⛔ Affected by CVE-2026-133227, upgrade to 2.0.x |
+| 1.1.x, latest release | ✅ |
+| 1.0.1 | ⛔ Superseded, upgrade to 1.1.x |
+| 1.0.0 | ⛔ Affected by CVE-2026-133227, upgrade to 1.1.x |
 
 Security fixes are released for the latest version only, during the support window described in the
 [README](README.md#support).

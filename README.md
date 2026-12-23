@@ -18,7 +18,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#security">Security</a> ·
-  <a href="#upgrading-from-1x">Upgrading from 1.x</a>
+  <a href="#upgrading-from-10x">Upgrading from 1.0.x</a>
 </p>
 
 ---
@@ -125,7 +125,7 @@ in *Sent Items* or *Sent*: see [Microsoft 365](docs/providers/microsoft-365.md#c
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
-## Upgrading from 1.x
+## Upgrading from 1.0.x
 
 1. Remove `keycloak-aws-ses-email-sender-<version>.jar` from `providers/`.
 2. Add `keycloak-email-sender-aws-ses-<version>.jar`.
@@ -145,8 +145,8 @@ The provider id (`aws-ses`) and its options are unchanged. What does change:
 
 | Version | Keycloak | Status |
 |---|---|---|
-| **2.0.x** | 26.8.4 | Supported |
-| 1.0.1 | 26.8.3 | Superseded, upgrade to 2.0.x |
+| **1.1.x** | 26.8.4 | Supported |
+| 1.0.1 | 26.8.3 | Superseded, upgrade to 1.1.x |
 | 1.0.0 | 26.8.2 | Affected by CVE-2026-133227, do not use |
 
 ## Building from source
