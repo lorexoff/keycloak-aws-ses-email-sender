@@ -39,6 +39,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
@@ -114,6 +115,79 @@ class AccessTokenCacheTest {
 
         assertThat(assertThrows(EmailException.class, () -> get(cache)).getMessage(), is("refused"));
         assertThat(get(cache), is("Bearer token-2"));
+    }
+
+    /** Refreshing early is an optimisation: its failure must not lose an email that a valid token can send. */
+    @Test
+    void usesTheCurrentTokenWhenAnEarlyRefreshFails() throws Exception {
+        FailingAfterFirst source = new FailingAfterFirst();
+        AccessTokenCache cache = new AccessTokenCache(source, clock);
+        get(cache);
+        clock.advance(Duration.ofMinutes(60).minusSeconds(1));
+
+        try (CapturedLog log = new CapturedLog(AccessTokenCache.class)) {
+            assertThat(get(cache), is("Bearer token-1"));
+
+            assertThat(log.lines(), contains("WARN Could not refresh an access token ahead of its expiry, using the"
+                    + " current one until 2026-12-23T11:00:00Z: refused for <address redacted> twice"));
+        }
+        // Not remembered: the next send tries again.
+        get(cache);
+        assertThat(source.failures.get(), is(2));
+    }
+
+    @Test
+    void failsWhenTheRefreshFailsAfterTheExpiry() throws Exception {
+        AccessTokenCache cache = new AccessTokenCache(new FailingAfterFirst(), clock);
+        get(cache);
+        clock.advance(Duration.ofMinutes(60));
+
+        assertThrows(EmailException.class, () -> get(cache));
+    }
+
+    @Test
+    void failsWhenTheTokenExpiresDuringTheFailedRefresh() throws Exception {
+        FailingAfterFirst source = new FailingAfterFirst();
+        AccessTokenCache cache = new AccessTokenCache(source, clock);
+        get(cache);
+        clock.advance(Duration.ofMinutes(59));
+        source.beforeFailing = () -> clock.advance(Duration.ofMinutes(1));
+
+        assertThrows(EmailException.class, () -> get(cache));
+    }
+
+    @Test
+    void neverFallsBackToATokenThatWasRefused() throws Exception {
+        FailingAfterFirst source = new FailingAfterFirst();
+        AccessTokenCache cache = new AccessTokenCache(source, clock);
+        AccessToken first = cache.get(null, TIMEOUTS);
+        clock.advance(Duration.ofMinutes(56));
+
+        // Another send reports the refusal while this one refreshes.
+        source.beforeFailing = () -> cache.invalidate(first);
+        assertThrows(EmailException.class, () -> get(cache));
+        // And from then on there is nothing to fall back to.
+        assertThrows(EmailException.class, () -> get(cache));
+    }
+
+    /** Some services need several requests in a row for one token. */
+    @Test
+    void waitsForAsManyRequestsAsARefreshCanTake() {
+        AccessTokenSource threeRequests = new AccessTokenSource() {
+
+            @Override
+            public AccessToken fetch(HttpTransport transport, Timeouts timeouts) {
+                return nextToken(transport, timeouts);
+            }
+
+            @Override
+            public int maxRequests() {
+                return 3;
+            }
+        };
+
+        assertThat(new AccessTokenCache(this::nextToken, clock).maxWaitMillis(new Timeouts(1000, 2000)), is(3000L));
+        assertThat(new AccessTokenCache(threeRequests, clock).maxWaitMillis(new Timeouts(1000, 2000)), is(9000L));
     }
 
     @Test
@@ -192,6 +266,23 @@ class AccessTokenCacheTest {
 
     private static String get(AccessTokenCache cache) throws EmailException {
         return cache.get(null, TIMEOUTS).bearer();
+    }
+
+    /** A source that issues one token and refuses every other request. */
+    private final class FailingAfterFirst implements AccessTokenSource {
+
+        private final AtomicInteger failures = new AtomicInteger();
+        private Runnable beforeFailing = () -> { };
+
+        @Override
+        public AccessToken fetch(HttpTransport transport, Timeouts timeouts) throws EmailException {
+            if (fetches.get() == 0) {
+                return nextToken(transport, timeouts);
+            }
+            failures.incrementAndGet();
+            beforeFailing.run();
+            throw new EmailException("refused for admin@example.com\ntwice");
+        }
     }
 
     /** A source that answers when the test lets it. */

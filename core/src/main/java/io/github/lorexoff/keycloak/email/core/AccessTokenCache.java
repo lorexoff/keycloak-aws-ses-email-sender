@@ -27,6 +27,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.keycloak.email.EmailException;
 
+import org.jboss.logging.Logger;
+
 /**
  * Keeps an access token until shortly before it expires. One per server, held by the service's
  * {@link SenderConfig}.
@@ -36,14 +38,19 @@ import org.keycloak.email.EmailException;
  * do meanwhile is a deliberate choice, because each of them holds a Keycloak transaction open:
  * <ul>
  * <li>while the current token is still valid they use it and do not wait;</li>
- * <li>otherwise they wait for that refresh, for no longer than one request may take (connect plus read
- * timeout), and then fail.</li>
+ * <li>otherwise they wait for that refresh, for no longer than its requests may take (connect plus read
+ * timeout, for each of {@link AccessTokenSource#maxRequests()}), and then fail.</li>
  * </ul>
  * They share the outcome, failures included. If each of them repeated a refresh that just failed, a slow
  * token endpoint would hold them one after the other, each for a full timeout longer than the one before.
  * A failure is not remembered beyond that: the next send tries again.
+ * <p>
+ * A refresh that fails ahead of the expiry does not cost an email: the send logs a warning and uses the token
+ * that is still valid.
  */
 public final class AccessTokenCache {
+
+    private static final Logger logger = Logger.getLogger(AccessTokenCache.class);
 
     private static final Duration REFRESH_MARGIN = Duration.ofMinutes(5);
 
@@ -66,8 +73,7 @@ public final class AccessTokenCache {
         CompletableFuture<AccessToken> own = new CompletableFuture<>();
         CompletableFuture<AccessToken> running = refresh.compareAndExchange(null, own);
         if (running != null) {
-            return current != null && clock.instant().isBefore(current.expiresAt())
-                    ? current.token() : await(running, timeouts);
+            return isValid(current) ? current.token() : await(running, timeouts);
         }
         try {
             AccessToken token = refresh(transport, timeouts);
@@ -97,7 +103,19 @@ public final class AccessTokenCache {
         }
         // The lifetime counts from before the request, so that a slow answer cannot make it look longer.
         Instant requestedAt = clock.instant();
-        AccessToken token = source.fetch(transport, timeouts);
+        AccessToken token;
+        try {
+            token = source.fetch(transport, timeouts);
+        } catch (EmailException e) {
+            // Read again: the service can have refused the token during the refresh, or it can have expired.
+            Entry last = cached.get();
+            if (!isValid(last)) {
+                throw e;
+            }
+            logger.warnf("Could not refresh an access token ahead of its expiry, using the current one until %s: %s",
+                    last.expiresAt(), ServiceText.safe(e.getMessage()));
+            return last.token();
+        }
         Duration half = token.lifetime().dividedBy(2);
         Duration margin = half.compareTo(REFRESH_MARGIN) < 0 ? half : REFRESH_MARGIN;
         Instant expiresAt = requestedAt.plus(token.lifetime());
@@ -109,9 +127,18 @@ public final class AccessTokenCache {
         return entry != null && clock.instant().isBefore(entry.refreshAt());
     }
 
-    private static AccessToken await(CompletableFuture<AccessToken> running, Timeouts timeouts) throws EmailException {
+    private boolean isValid(Entry entry) {
+        return entry != null && clock.instant().isBefore(entry.expiresAt());
+    }
+
+    /** Visible for testing. */
+    long maxWaitMillis(Timeouts timeouts) {
+        return source.maxRequests() * ((long) timeouts.connectMillis() + timeouts.readMillis());
+    }
+
+    private AccessToken await(CompletableFuture<AccessToken> running, Timeouts timeouts) throws EmailException {
         try {
-            return running.get((long) timeouts.connectMillis() + timeouts.readMillis(), TimeUnit.MILLISECONDS);
+            return running.get(maxWaitMillis(timeouts), TimeUnit.MILLISECONDS);
         } catch (ExecutionException e) {
             throw new EmailException(e.getCause().getMessage(), e.getCause());
         } catch (TimeoutException e) {

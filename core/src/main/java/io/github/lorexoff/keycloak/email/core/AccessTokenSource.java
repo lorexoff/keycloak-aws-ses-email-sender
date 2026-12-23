@@ -34,4 +34,12 @@ public interface AccessTokenSource {
      * @throws EmailException with a message that contains no token, assertion or secret
      */
     AccessToken fetch(HttpTransport transport, Timeouts timeouts) throws EmailException;
+
+    /**
+     * How many requests one {@link #fetch} can make, one after the other. The sends that wait for it wait that
+     * many times longer.
+     */
+    default int maxRequests() {
+        return 1;
+    }
 }

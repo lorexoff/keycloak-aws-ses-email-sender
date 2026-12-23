@@ -56,7 +56,8 @@ service.
    `EmailException`. Every text that came from the service goes through `ServiceText.safe`. Return the message or request
    id. Override `validate`, calling `super`, only for a check that the service adds.
 5. **OAuth 2.0.** Implement `AccessTokenSource` with `AccessToken.request`, and `ProjectedTokenFile` for a platform
-   identity. On a 401, call `AccessTokenCache.invalidate` and fail the send.
+   identity. Override `maxRequests` when one token takes several requests. On a 401, call `AccessTokenCache.invalidate`
+   and fail the send.
 6. **Unit tests.** Use `FakeTransport`, `TestSessions` and `CapturedLog` from the core `test-jar`. Cover the exact request,
    every documented error form, each option, and that no message or log line contains a secret or a recipient. Do not
    repeat the tests of `core`.
