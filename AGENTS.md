@@ -37,10 +37,33 @@ that host while a build runs and release it afterwards, also on failure. Copy th
   `keycloak-email-sender-<module>`, and its jar is the one file a user installs.
 - `integration-tests`: runs each service's packaged jar in a real Keycloak. It is never released.
 
-To add a service, create its module with the shade plugin and a `core.relocation` property inside its own package
-(`<service package>.internal.core`), then add one dependency and one IT class to `integration-tests`. The IT calls
-`ServiceJar.assertDeployedWithRelocatedCore`, which proves that the server ran the released jar. The release workflow
-publishes the new jar without a change.
+### Add a service
+
+`core` already has everything that does not depend on the service. If something is missing there, change `core` in its
+own pull request instead of copying code into the module. `ApiEmailSenderTest` in `core` shows a complete minimal
+service.
+
+1. **Module.** Create `<provider-id>/pom.xml` like `aws-ses/pom.xml`: `core`, its `test-jar`, the shade plugin, and
+   `core.relocation` set to `<service package>.internal.core`. List the module in the parent `pom.xml`.
+2. **Configuration.** A record that implements `SenderConfig` and reads its options from `SenderOptions`: `url` for the
+   endpoint, `timeouts`, `requiredSecret` or `optionalSecret` for a credential, `oneOf` for a region or a cloud. It also
+   holds what must survive between sends, such as an `AccessTokenCache`.
+3. **Factory.** Extend `ApiEmailSenderProviderFactory` with `configure`, `createSender` and `getConfigMetadata`
+   (`OptionMetadata`). Return `null` from `duplicateReason` only if every request carries an idempotency key. Register
+   the class in `META-INF/services/org.keycloak.email.EmailSenderProviderFactory`.
+4. **Provider.** Extend `ApiEmailSenderProvider` with `deliver`: build one request with `TransportRequest.postJson` (or
+   the constructor, for another format), send it with `HttpTransport.send`, and turn a refusal into an
+   `EmailException`. Every text that came from the service goes through `ServiceText.safe`. Return the message or request
+   id. Override `validate`, calling `super`, only for a check that the service adds.
+5. **OAuth 2.0.** Implement `AccessTokenSource` with `AccessToken.request`, and `ProjectedTokenFile` for a platform
+   identity. On a 401, call `AccessTokenCache.invalidate` and fail the send.
+6. **Unit tests.** Use `FakeTransport`, `TestSessions` and `CapturedLog` from the core `test-jar`. Cover the exact request,
+   every documented error form, each option, and that no message or log line contains a secret or a recipient. Do not
+   repeat the tests of `core`.
+7. **Integration test.** Add the module as a dependency of `integration-tests`, and one IT class like
+   `AwsSesEmailSenderIT` with a stub of the API. It calls `ServiceJar.assertDeployedWithRelocatedCore`, which proves that
+   the server ran the released jar.
+8. **Documentation.** `README.md` and `CHANGELOG.md`. The release workflow publishes the new jar without a change.
 
 ## Design rules
 
