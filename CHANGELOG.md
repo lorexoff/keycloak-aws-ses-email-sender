@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
   upgrade, delete the old `keycloak-aws-ses-email-sender-<version>.jar` from `providers/`**: both jars register the
   `aws-ses` provider. The provider id, its options and its behaviour are unchanged.
 - Built and tested against Keycloak 26.8.4.
+- An `endpoint` that contains a user name or a password is refused at startup, because the startup log prints it.
 - Error text from Amazon SES is shown on one line and cut at 500 characters.
 
 ## [1.0.1] - 2026-12-21

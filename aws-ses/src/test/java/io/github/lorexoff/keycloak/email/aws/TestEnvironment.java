@@ -22,6 +22,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 import io.github.lorexoff.keycloak.email.aws.credentials.AwsEnvironment;
+import io.github.lorexoff.keycloak.email.core.SenderOptions;
+
+import org.keycloak.Config;
 
 /** An {@link AwsEnvironment} backed by plain maps, so tests never touch the real process state. */
 public final class TestEnvironment implements AwsEnvironment {
@@ -48,6 +51,12 @@ public final class TestEnvironment implements AwsEnvironment {
     public TestEnvironment withUserHome(Path home) {
         this.userHome = home;
         return this;
+    }
+
+    /** The sender's options as a server reads them, with this environment as their fallback. */
+    SenderOptions senderOptions() {
+        return new SenderOptions(AwsSesEmailSenderProviderFactory.PROVIDER_ID, AwsSesConfig.SERVICE_NAME,
+                Config.scope("emailSender", "aws-ses")::get, this::getenv);
     }
 
     @Override

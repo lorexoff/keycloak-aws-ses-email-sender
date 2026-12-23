@@ -91,7 +91,7 @@ class AwsSesEmailSenderProviderTest {
         System.setProperty("keycloak.emailSender.aws-ses.read-timeout", String.valueOf(SPI_READ_TIMEOUT_MILLIS));
         Config.init(new Config.SystemPropertiesConfigProvider());
 
-        AwsSesConfig sesConfig = AwsSesConfig.from(Config.scope("emailSender", "aws-ses"), TestEnvironment.empty());
+        AwsSesConfig sesConfig = AwsSesConfig.from(TestEnvironment.empty().senderOptions());
         SesClient client = new SesClient(sesConfig, new AwsCredentialsProviderChain(List.of(new FixedCredentials())));
         provider = new AwsSesEmailSenderProvider(sesConfig, client, transport, Clock.fixed(SEND_TIME, ZoneOffset.UTC));
     }

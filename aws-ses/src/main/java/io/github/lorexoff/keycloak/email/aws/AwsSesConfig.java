@@ -17,10 +17,11 @@
 package io.github.lorexoff.keycloak.email.aws;
 
 import java.net.URI;
-import java.net.URISyntaxException;
 
-import org.keycloak.Config;
-import io.github.lorexoff.keycloak.email.aws.credentials.AwsEnvironment;
+import io.github.lorexoff.keycloak.email.core.SenderConfig;
+import io.github.lorexoff.keycloak.email.core.SenderConfigurationException;
+import io.github.lorexoff.keycloak.email.core.SenderOptions;
+import io.github.lorexoff.keycloak.email.core.Timeouts;
 
 /**
  * Server-wide configuration of the SES sender, resolved once at boot.
@@ -38,7 +39,7 @@ import io.github.lorexoff.keycloak.email.aws.credentials.AwsEnvironment;
  * a per-realm region or endpoint would be a setting Keycloak has no way to honour. The realm keeps
  * what is genuinely per-realm — sender address, display name, reply-to — in its existing SMTP block.
  */
-public final class AwsSesConfig {
+public final class AwsSesConfig implements SenderConfig {
 
     /** What the shared code calls this service in the errors an administrator reads. */
     static final String SERVICE_NAME = "Amazon SES";
@@ -51,105 +52,42 @@ public final class AwsSesConfig {
 
     static final String SEND_EMAIL_PATH = "/v2/email/outbound-emails";
 
-    static final int DEFAULT_TIMEOUT_MILLIS = 10_000;
-
     private final String region;
     private final URI sendEmailUri;
     private final String hostHeader;
     private final String configurationSetName;
-    private final int connectTimeoutMillis;
-    private final int readTimeoutMillis;
+    private final Timeouts timeouts;
 
-    private AwsSesConfig(String region, URI sendEmailUri, String configurationSetName,
-                         int connectTimeoutMillis, int readTimeoutMillis) {
+    private AwsSesConfig(String region, URI sendEmailUri, String configurationSetName, Timeouts timeouts) {
         this.region = region;
         this.sendEmailUri = sendEmailUri;
         this.hostHeader = hostHeader(sendEmailUri);
         this.configurationSetName = configurationSetName;
-        this.connectTimeoutMillis = connectTimeoutMillis;
-        this.readTimeoutMillis = readTimeoutMillis;
+        this.timeouts = timeouts;
     }
 
-    public static AwsSesConfig from(Config.Scope scope, AwsEnvironment environment) {
-        String region = firstPresent(scope.get("region"), environment.value("AWS_REGION"), environment.value("AWS_DEFAULT_REGION"));
+    static AwsSesConfig from(SenderOptions options) {
+        String region = options.optional("region", "AWS_REGION", "AWS_DEFAULT_REGION");
         if (region == null) {
-            throw new AwsSesConfigurationException("No AWS region configured for the Amazon SES email sender."
+            throw new SenderConfigurationException("No AWS region configured for the Amazon SES email sender."
                     + " Set --spi-email-sender-aws-ses-region, or AWS_REGION in the server environment."
                     + " SES identities are per region: a verified domain in one region does not exist in another.");
         }
         if (!AwsRegion.isValid(region)) {
-            throw new AwsSesConfigurationException("'" + region + "' is not a valid AWS region name");
+            throw new SenderConfigurationException("'" + region + "' is not a valid AWS region name");
         }
 
-        String endpoint = firstPresent(scope.get("endpoint"),
-                environment.value("AWS_ENDPOINT_URL_SESV2"), environment.value("AWS_ENDPOINT_URL"));
-        URI sendEmailUri = sendEmailUri(endpoint, region);
-
-        int connectTimeout = timeout(scope, "connect-timeout");
-        int readTimeout = timeout(scope, "read-timeout");
-
-        return new AwsSesConfig(region, sendEmailUri, blankToNull(scope.get("configuration-set")),
-                connectTimeout, readTimeout);
-    }
-
-    /**
-     * Reads a timeout option, converting a malformed value into a configuration error rather than
-     * letting it escape.
-     * <p>
-     * {@code Config.Scope.getInt} throws a bare {@link NumberFormatException}, which is not an
-     * {@link AwsSesConfigurationException} — so a typo here would escape the factory's "this provider
-     * is not the one in use" branch and stop a server that sends over SMTP from booting at all. The
-     * typo is an easy one to make: most Keycloak duration options are written {@code 10s}.
-     */
-    private static int timeout(Config.Scope scope, String key) {
-        String value = scope.get(key);
-        if (value == null || value.isBlank()) {
-            return DEFAULT_TIMEOUT_MILLIS;
-        }
-        int millis;
-        try {
-            millis = Integer.parseInt(value.trim());
-        } catch (NumberFormatException e) {
-            throw new AwsSesConfigurationException("spi-email-sender-aws-ses-" + key + " must be a whole number of"
-                    + " milliseconds, but is '" + value + "'");
-        }
-        if (millis <= 0) {
-            throw new AwsSesConfigurationException("spi-email-sender-aws-ses-" + key + " must be positive; an"
-                    + " unbounded timeout would hold a Keycloak transaction open for as long as the network takes"
-                    + " to give up");
-        }
-        return millis;
-    }
-
-    private static URI sendEmailUri(String endpoint, String region) {
+        String endpoint = options.optional(SenderOptions.ENDPOINT, "AWS_ENDPOINT_URL_SESV2", "AWS_ENDPOINT_URL");
         // The suffix comes from the region's partition: hard-coding amazonaws.com would build an
         // endpoint that does not resolve in the China partition, where cn-north-1 answers on
         // amazonaws.com.cn.
-        String base = endpoint != null ? stripTrailingSlashes(endpoint)
-                : "https://email." + region + "." + AwsRegion.dnsSuffix(region);
-        try {
-            URI parsed = new URI(base);
-            if (parsed.getScheme() == null || parsed.getHost() == null) {
-                throw new AwsSesConfigurationException("'" + endpoint + "' is not a usable Amazon SES endpoint URL:"
-                        + " it must be absolute, for example https://email.eu-central-1.amazonaws.com");
-            }
-            if (!"https".equalsIgnoreCase(parsed.getScheme()) && !"http".equalsIgnoreCase(parsed.getScheme())) {
-                // The transport speaks HTTP only, so any other scheme parses happily at boot and then
-                // fails on every single send.
-                throw new AwsSesConfigurationException("The Amazon SES endpoint URL must be http or https,"
-                        + " but is '" + endpoint + "'");
-            }
-            if (parsed.getRawQuery() != null || parsed.getRawFragment() != null) {
-                // Appending the operation path to a URL that already has a query string would bury it
-                // inside that query — the request would be posted to "/" and SES would answer 404,
-                // a long way from the typo that caused it.
-                throw new AwsSesConfigurationException("The Amazon SES endpoint URL must carry no query string or"
-                        + " fragment, but is '" + endpoint + "'");
-            }
-            return new URI(base + SEND_EMAIL_PATH);
-        } catch (URISyntaxException e) {
-            throw new AwsSesConfigurationException("'" + endpoint + "' is not a valid Amazon SES endpoint URL", e);
-        }
+        URI base = endpoint == null
+                ? URI.create("https://email." + region + "." + AwsRegion.dnsSuffix(region))
+                : SenderOptions.parseUrl(endpoint, "Amazon SES endpoint URL",
+                        "https://email.eu-central-1.amazonaws.com");
+
+        String configurationSet = options.optional("configuration-set");
+        return new AwsSesConfig(region, URI.create(base + SEND_EMAIL_PATH), configurationSet, options.timeouts());
     }
 
     /**
@@ -161,30 +99,14 @@ public final class AwsSesConfig {
         return uri.getPort() == -1 ? uri.getHost() : uri.getHost() + ":" + uri.getPort();
     }
 
-    /**
-     * Removes every trailing slash, not just one: the operation path is appended to what this
-     * returns, so an endpoint written {@code https://host//} would otherwise post to
-     * {@code //v2/email/outbound-emails}.
-     */
-    private static String stripTrailingSlashes(String value) {
-        int end = value.length();
-        while (end > 0 && value.charAt(end - 1) == '/') {
-            end--;
-        }
-        return value.substring(0, end);
+    @Override
+    public URI endpoint() {
+        return sendEmailUri;
     }
 
-    private static String firstPresent(String... values) {
-        for (String value : values) {
-            if (value != null && !value.isBlank()) {
-                return value;
-            }
-        }
-        return null;
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
+    @Override
+    public String description() {
+        return "region " + region;
     }
 
     public String region() {
@@ -203,11 +125,7 @@ public final class AwsSesConfig {
         return configurationSetName;
     }
 
-    public int connectTimeoutMillis() {
-        return connectTimeoutMillis;
-    }
-
-    public int readTimeoutMillis() {
-        return readTimeoutMillis;
+    Timeouts timeouts() {
+        return timeouts;
     }
 }

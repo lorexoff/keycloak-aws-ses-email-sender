@@ -20,6 +20,9 @@ import java.net.URISyntaxException;
 import java.util.HashSet;
 import java.util.Set;
 
+import io.github.lorexoff.keycloak.email.core.SenderConfigurationException;
+import io.github.lorexoff.keycloak.email.core.SenderOptions;
+
 import org.keycloak.Config;
 
 import org.junit.jupiter.api.AfterEach;
@@ -72,14 +75,14 @@ class AwsSesConfigTest {
     void readsTheRegionFromTheSpiOption() {
         option("region", "eu-central-1");
 
-        AwsSesConfig config = AwsSesConfig.from(options(), TestEnvironment.empty());
+        AwsSesConfig config = AwsSesConfig.from(options(TestEnvironment.empty()));
 
         assertThat(config.region(), is("eu-central-1"));
     }
 
     @Test
     void fallsBackToAwsRegionWhenTheSpiOptionIsUnset() {
-        AwsSesConfig config = AwsSesConfig.from(options(), TestEnvironment.empty().with("AWS_REGION", "us-east-2"));
+        AwsSesConfig config = AwsSesConfig.from(options(TestEnvironment.empty().with("AWS_REGION", "us-east-2")));
 
         assertThat(config.region(), is("us-east-2"));
     }
@@ -87,7 +90,7 @@ class AwsSesConfigTest {
     @Test
     void fallsBackToAwsDefaultRegionWhenAwsRegionIsUnset() {
         AwsSesConfig config =
-                AwsSesConfig.from(options(), TestEnvironment.empty().with("AWS_DEFAULT_REGION", "ap-southeast-2"));
+                AwsSesConfig.from(options(TestEnvironment.empty().with("AWS_DEFAULT_REGION", "ap-southeast-2")));
 
         assertThat(config.region(), is("ap-southeast-2"));
     }
@@ -104,16 +107,16 @@ class AwsSesConfigTest {
                 .with("AWS_REGION", "us-east-1")
                 .with("AWS_DEFAULT_REGION", "ap-south-1");
 
-        assertThat(AwsSesConfig.from(options(), bothVariables).region(), is("us-east-1"));
+        assertThat(AwsSesConfig.from(options(bothVariables)).region(), is("us-east-1"));
 
         option("region", "eu-central-1");
-        assertThat(AwsSesConfig.from(options(), bothVariables).region(), is("eu-central-1"));
+        assertThat(AwsSesConfig.from(options(bothVariables)).region(), is("eu-central-1"));
     }
 
     @Test
     void explainsWhatToSetWhenNoRegionIsConfiguredAnywhere() {
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
         assertThat(thrown.getMessage(), containsString("--spi-email-sender-aws-ses-region"));
         assertThat(thrown.getMessage(), containsString("AWS_REGION"));
@@ -131,8 +134,8 @@ class AwsSesConfigTest {
     void rejectsARegionThatIsNotARegionName(String region) {
         option("region", region);
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
         assertThat(thrown.getMessage(), is("'" + region + "' is not a valid AWS region name"));
     }
@@ -146,10 +149,10 @@ class AwsSesConfigTest {
     void treatsABlankRegionAsNoRegionAtAll() {
         option("region", "   ");
 
-        AwsSesConfigurationException fromOption = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
-        AwsSesConfigurationException fromEnvironment = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty().with("AWS_REGION", "")));
+        SenderConfigurationException fromOption = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
+        SenderConfigurationException fromEnvironment = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty().with("AWS_REGION", ""))));
 
         assertThat(fromOption.getMessage(), containsString("No AWS region configured"));
         assertThat(fromEnvironment.getMessage(), containsString("No AWS region configured"));
@@ -166,7 +169,7 @@ class AwsSesConfigTest {
     void buildsTheDefaultSesEndpointFromTheRegion(String region) {
         option("region", region);
 
-        AwsSesConfig config = AwsSesConfig.from(options(), TestEnvironment.empty());
+        AwsSesConfig config = AwsSesConfig.from(options(TestEnvironment.empty()));
 
         assertThat(config.sendEmailUri().toString(),
                 is("https://email." + region + ".amazonaws.com/v2/email/outbound-emails"));
@@ -177,7 +180,7 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("endpoint", "https://vpce-0123.email.eu-central-1.vpce.amazonaws.com");
 
-        AwsSesConfig config = AwsSesConfig.from(options(), TestEnvironment.empty());
+        AwsSesConfig config = AwsSesConfig.from(options(TestEnvironment.empty()));
 
         assertThat(config.sendEmailUri().toString(),
                 is("https://vpce-0123.email.eu-central-1.vpce.amazonaws.com/v2/email/outbound-emails"));
@@ -196,14 +199,14 @@ class AwsSesConfigTest {
                 .with("AWS_ENDPOINT_URL_SESV2", "http://ses.localhost:4566")
                 .with("AWS_ENDPOINT_URL", "http://localstack:4566");
 
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()
-                        .with("AWS_ENDPOINT_URL", "http://localstack:4566")).sendEmailUri().toString(),
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty()
+                        .with("AWS_ENDPOINT_URL", "http://localstack:4566"))).sendEmailUri().toString(),
                 is("http://localstack:4566/v2/email/outbound-emails"));
-        assertThat(AwsSesConfig.from(options(), bothVariables).sendEmailUri().toString(),
+        assertThat(AwsSesConfig.from(options(bothVariables)).sendEmailUri().toString(),
                 is("http://ses.localhost:4566/v2/email/outbound-emails"));
 
         option("endpoint", "http://stub:9999");
-        assertThat(AwsSesConfig.from(options(), bothVariables).sendEmailUri().toString(),
+        assertThat(AwsSesConfig.from(options(bothVariables)).sendEmailUri().toString(),
                 is("http://stub:9999/v2/email/outbound-emails"));
     }
 
@@ -217,7 +220,7 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("endpoint", "http://localhost:4566/");
 
-        AwsSesConfig config = AwsSesConfig.from(options(), TestEnvironment.empty());
+        AwsSesConfig config = AwsSesConfig.from(options(TestEnvironment.empty()));
 
         assertThat(config.sendEmailUri().toString(), is("http://localhost:4566/v2/email/outbound-emails"));
     }
@@ -230,14 +233,14 @@ class AwsSesConfigTest {
     @Test
     void keepsTheHostHeaderSpelledTheWayTheEndpointUrlSpellsIt() {
         option("region", "eu-central-1");
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()).hostHeader(),
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty())).hostHeader(),
                 is("email.eu-central-1.amazonaws.com"));
 
         option("endpoint", "http://localhost:8123");
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()).hostHeader(), is("localhost:8123"));
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty())).hostHeader(), is("localhost:8123"));
 
         option("endpoint", "https://email.eu-central-1.amazonaws.com:443");
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()).hostHeader(),
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty())).hostHeader(),
                 is("email.eu-central-1.amazonaws.com:443"));
     }
 
@@ -246,8 +249,8 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("endpoint", "localhost:4566");
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
         assertThat(thrown.getMessage(), containsString("'localhost:4566' is not a usable Amazon SES endpoint URL"));
     }
@@ -257,8 +260,8 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("endpoint", "https://exa mple.com");
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
         assertThat(thrown.getMessage(), is("'https://exa mple.com' is not a valid Amazon SES endpoint URL"));
         assertThat(thrown.getCause(), is(instanceOf(URISyntaxException.class)));
@@ -268,10 +271,10 @@ class AwsSesConfigTest {
     void defaultsBothTimeoutsToTenSeconds() {
         option("region", "eu-central-1");
 
-        AwsSesConfig config = AwsSesConfig.from(options(), TestEnvironment.empty());
+        AwsSesConfig config = AwsSesConfig.from(options(TestEnvironment.empty()));
 
-        assertThat(config.connectTimeoutMillis(), is(10_000));
-        assertThat(config.readTimeoutMillis(), is(10_000));
+        assertThat(config.timeouts().connectMillis(), is(10_000));
+        assertThat(config.timeouts().readMillis(), is(10_000));
     }
 
     @Test
@@ -280,10 +283,10 @@ class AwsSesConfigTest {
         option("connect-timeout", "2500");
         option("read-timeout", "7000");
 
-        AwsSesConfig config = AwsSesConfig.from(options(), TestEnvironment.empty());
+        AwsSesConfig config = AwsSesConfig.from(options(TestEnvironment.empty()));
 
-        assertThat(config.connectTimeoutMillis(), is(2500));
-        assertThat(config.readTimeoutMillis(), is(7000));
+        assertThat(config.timeouts().connectMillis(), is(2500));
+        assertThat(config.timeouts().readMillis(), is(7000));
     }
 
     /**
@@ -297,8 +300,8 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option(timeoutOption, value);
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
         assertThat(thrown.getMessage(), containsString("must be positive"));
         // The option is named in the message: an operator reading a boot failure should not have to
@@ -316,7 +319,7 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("endpoint", endpoint);
 
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()).sendEmailUri().toString(),
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty())).sendEmailUri().toString(),
                 is("https://stub.example.com/v2/email/outbound-emails"));
     }
 
@@ -330,7 +333,7 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("endpoint", "http://[::1]:8500");
 
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()).hostHeader(), is("[::1]:8500"));
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty())).hostHeader(), is("[::1]:8500"));
     }
 
     /**
@@ -341,7 +344,7 @@ class AwsSesConfigTest {
     void usesThePartitionSuffixWhenBuildingTheDefaultEndpoint() {
         option("region", "cn-north-1");
 
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()).sendEmailUri().toString(),
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty())).sendEmailUri().toString(),
                 is("https://email.cn-north-1.amazonaws.com.cn/v2/email/outbound-emails"));
     }
 
@@ -355,8 +358,8 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("endpoint", endpoint);
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
         assertThat(thrown.getMessage(), containsString("must be http or https"));
     }
@@ -364,7 +367,7 @@ class AwsSesConfigTest {
     /**
      * A malformed timeout must be a configuration error, not a raw {@link NumberFormatException}.
      * <p>
-     * The factory catches {@link AwsSesConfigurationException} to stay silent when another email
+     * The factory catches {@link SenderConfigurationException} to stay silent when another email
      * sender is in use; anything else escapes that branch, so a typo in an option belonging to a
      * provider the server does not even use would stop it from booting. And the typo is easy: most
      * Keycloak duration options are written {@code 10s}.
@@ -375,8 +378,8 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option(timeoutOption, value);
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
         assertThat(thrown.getMessage(), containsString("spi-email-sender-aws-ses-" + timeoutOption));
         assertThat(thrown.getMessage(), containsString(value));
@@ -393,8 +396,8 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("endpoint", endpoint);
 
-        AwsSesConfigurationException thrown = assertThrows(AwsSesConfigurationException.class,
-                () -> AwsSesConfig.from(options(), TestEnvironment.empty()));
+        SenderConfigurationException thrown = assertThrows(SenderConfigurationException.class,
+                () -> AwsSesConfig.from(options(TestEnvironment.empty())));
 
         assertThat(thrown.getMessage(), containsString("no query string or fragment"));
     }
@@ -407,10 +410,10 @@ class AwsSesConfigTest {
     @Test
     void leavesTheConfigurationSetUnsetWhenItIsAbsentOrBlank() {
         option("region", "eu-central-1");
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()).configurationSetName(), is(nullValue()));
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty())).configurationSetName(), is(nullValue()));
 
         option("configuration-set", "   ");
-        assertThat(AwsSesConfig.from(options(), TestEnvironment.empty()).configurationSetName(), is(nullValue()));
+        assertThat(AwsSesConfig.from(options(TestEnvironment.empty())).configurationSetName(), is(nullValue()));
     }
 
     @Test
@@ -418,7 +421,7 @@ class AwsSesConfigTest {
         option("region", "eu-central-1");
         option("configuration-set", "keycloak-transactional");
 
-        AwsSesConfig config = AwsSesConfig.from(options(), TestEnvironment.empty());
+        AwsSesConfig config = AwsSesConfig.from(options(TestEnvironment.empty()));
 
         assertThat(config.configurationSetName(), is("keycloak-transactional"));
     }
@@ -429,7 +432,7 @@ class AwsSesConfigTest {
         setProperties.add(property);
     }
 
-    private static Config.Scope options() {
-        return Config.scope("emailSender", "aws-ses");
+    private static SenderOptions options(TestEnvironment environment) {
+        return environment.senderOptions();
     }
 }

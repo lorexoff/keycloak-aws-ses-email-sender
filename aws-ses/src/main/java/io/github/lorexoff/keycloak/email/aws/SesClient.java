@@ -30,6 +30,7 @@ import io.github.lorexoff.keycloak.email.aws.credentials.AwsCredentialsProviderC
 import io.github.lorexoff.keycloak.email.core.ComposedMessage;
 import io.github.lorexoff.keycloak.email.core.DirectHttpTransport;
 import io.github.lorexoff.keycloak.email.core.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.Timeouts;
 import io.github.lorexoff.keycloak.email.core.TransportRequest;
 import io.github.lorexoff.keycloak.email.core.TransportResponse;
 import org.keycloak.util.JsonSerialization;
@@ -75,7 +76,8 @@ final class SesClient {
      */
     String sendEmail(HttpTransport transport, ComposedMessage message, String feedbackForwardingAddress,
                      int connectTimeoutMillis, int readTimeoutMillis, Instant now) throws EmailException {
-        byte[] body = requestBody(message, feedbackForwardingAddress);
+        TransportRequest request = TransportRequest.postJson(config.sendEmailUri(), Map.of("Host", config.hostHeader()),
+                payload(message, feedbackForwardingAddress), new Timeouts(connectTimeoutMillis, readTimeoutMillis));
 
         AwsCredentials credentials;
         try {
@@ -84,25 +86,8 @@ final class SesClient {
             throw new EmailException(e.getMessage(), e);
         }
 
-        Map<String, String> headers = new LinkedHashMap<>();
-        headers.put("Host", config.hostHeader());
-        headers.put("Content-Type", "application/json");
-
-        TransportRequest request = new TransportRequest("POST", config.sendEmailUri(), headers, body,
-                connectTimeoutMillis, readTimeoutMillis);
-        request = request.withHeaders(signer.sign(request, credentials, now));
-
-        TransportResponse response;
-        try {
-            response = transport.exchange(request);
-        } catch (IOException e) {
-            // Deliberately not retried: SES SendEmail has no idempotency token, so a request that
-            // failed after reaching AWS cannot be distinguished from one that never arrived, and
-            // resending it would deliver the same activation email twice. Keycloak's SMTP sender
-            // does not retry either.
-            throw new EmailException("Could not reach Amazon SES at " + config.hostHeader() + ": " + e.getMessage(), e);
-        }
-
+        TransportResponse response = transport.send(AwsSesConfig.SERVICE_NAME,
+                request.withHeaders(signer.sign(request, credentials, now)));
         if (!response.isSuccessful()) {
             SesErrorResponse error = SesErrorResponse.parse(response);
             logger.warnf("Amazon SES refused an email: %s", error.describeForLog());
@@ -111,7 +96,7 @@ final class SesClient {
         return messageId(response);
     }
 
-    private byte[] requestBody(ComposedMessage message, String feedbackForwardingAddress) throws EmailException {
+    private Map<String, Object> payload(ComposedMessage message, String feedbackForwardingAddress) {
         Map<String, Object> destination = new LinkedHashMap<>();
         destination.put("ToAddresses", List.of(message.recipient()));
 
@@ -136,11 +121,7 @@ final class SesClient {
         // ReplyToAddresses is deliberately absent: Keycloak already writes a Reply-To header into the
         // MIME, and AWS documents no interaction between the parameter and a raw message's headers.
 
-        try {
-            return JsonSerialization.writeValueAsBytes(payload);
-        } catch (IOException e) {
-            throw new EmailException("Failed to serialise the Amazon SES request", e);
-        }
+        return payload;
     }
 
     private String messageId(TransportResponse response) throws EmailException {
