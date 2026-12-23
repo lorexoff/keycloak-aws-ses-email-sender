@@ -33,6 +33,7 @@
         <module>sendgrid</module>
         <module>mailgun</module>
         <module>postmark</module>
+        <module>google-workspace</module>
         <module>integration-tests</module>
     </modules>
 
