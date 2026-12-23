@@ -25,7 +25,10 @@ import org.keycloak.utils.EmailValidationUtil;
 /** Decides which addresses may be sent to a service, and keeps addresses out of the text that is logged. */
 public final class EmailAddresses {
 
-    private static final Pattern ADDRESS = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+    /** The first alternative is a local part with a quoted string, which can contain another address. */
+    private static final Pattern ADDRESS = Pattern.compile(
+            "(?:(?:[A-Za-z0-9._%+-]*\\.)?\"(?:[^\"\\\\]|\\\\.)*+\"(?:\\.[A-Za-z0-9._%+-]+)?|[A-Za-z0-9._%+-]+)"
+                    + "@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
 
     private EmailAddresses() {
     }
@@ -42,6 +45,12 @@ public final class EmailAddresses {
      * {@code strasse.de}), so a converted address could deliver a password reset to someone else's
      * domain (CVE-2026-133227, fixed the same way in Keycloak 26.8.3). An administrator who needs such
      * a domain configures its ASCII-compatible form ({@code xn--…}), which is accepted as it is.
+     * <p>
+     * A quoted local part is refused although RFC 5322 and Keycloak allow it, because it can contain commas,
+     * angle brackets and a whole second address ({@code "someone@other.example,x"@company.example}). The
+     * {@code To} header and the recipient fields of several APIs are comma-separated lists, so a reader that
+     * does not honour the quotes would send a password reset to an address chosen by whoever registered.
+     * Without quotes, Keycloak's validation leaves only dots and characters that separate nothing.
      *
      * @param serviceName the service's display name, for the error message
      * @param role        what the address is for ({@code sender}, {@code recipient}…), for the error message
@@ -52,6 +61,10 @@ public final class EmailAddresses {
         }
         if (!EmailValidationUtil.isValidEmail(address)) {
             throw new EmailException("Invalid " + role + " address '" + forMessage(address) + "'");
+        }
+        if (address.indexOf('"') >= 0) {
+            throw new EmailException("Invalid " + role + " address '" + forMessage(address)
+                    + "': a quoted local part is not supported");
         }
         String domain = address.substring(address.lastIndexOf('@') + 1);
         if (!isAscii(domain)) {
@@ -84,7 +97,7 @@ public final class EmailAddresses {
     /**
      * Renders a rejected address for an error message.
      * <p>
-     * The address is only ever quoted back when it has already failed validation, which is exactly
+     * The address is only ever quoted back when it has already been refused, which is exactly
      * the case where it may contain line breaks: this message reaches the server log, and a raw CR or
      * LF in it would let the offending value forge a log line of its own.
      */
