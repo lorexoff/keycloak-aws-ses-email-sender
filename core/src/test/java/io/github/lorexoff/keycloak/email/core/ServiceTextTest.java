@@ -16,11 +16,16 @@
 
 package io.github.lorexoff.keycloak.email.core;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
@@ -67,6 +72,26 @@ class ServiceTextTest {
 
             assertThat("padding " + padding, safe, not(containsString("alice")));
             assertThat("padding " + padding, safe.length(), is(lessThanOrEqualTo(500)));
+        }
+    }
+
+    /** At every position of the cut: in the quotes, right after them, in the domain. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "o'alice+alice@alice.example",
+            "\"alice@alice.example,alice alice\"@alice.example",
+            "\"alice\\\"alice\\\\ alice\"@alice.example",
+            "alice.\"alice, alice\".alice@alice.example"})
+    void neverLeavesPartOfAnUnusualAddressAtTheCut(String address) {
+        for (int visible = 1; visible <= address.length(); visible++) {
+            String safe = ServiceText.safe("Bad \"to\": ".repeat(60).substring(0, 500 - visible - 1) + " " + address
+                    + " was refused");
+
+            for (String fragment : List.of("al", "o'", "\\")) {
+                assertThat(visible + " visible characters", safe, not(containsString(fragment)));
+            }
+            assertThat(safe, startsWith("Bad \"to\": Bad"));
+            assertThat("the text before the address stays", safe.length(), is(greaterThanOrEqualTo(350)));
         }
     }
 

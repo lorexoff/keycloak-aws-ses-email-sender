@@ -23,7 +23,9 @@ import java.net.ConnectException;
 import java.time.Instant;
 
 import io.github.lorexoff.keycloak.email.aws.TestEnvironment;
+import io.github.lorexoff.keycloak.email.core.DirectHttpTransport;
 import io.github.lorexoff.keycloak.email.core.FakeTransport;
+import io.github.lorexoff.keycloak.email.core.StackTraces;
 import io.github.lorexoff.keycloak.email.core.TransportRequest;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,7 @@ import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -293,6 +296,26 @@ class InstanceMetadataCredentialsProviderTest {
 
         assertThat(failure.getMessage(), containsString("AWS_EC2_METADATA_SERVICE_ENDPOINT"));
         assertThat(transport.requestCount(), is(0));
+    }
+
+    @Test
+    void namesTheVariableWithoutQuotingAnEndpointItRefuses() {
+        assertAll(
+                () -> assertRefusesEndpoint("https://user:hunter2@meta data.example", "is not a valid URI"),
+                () -> assertRefusesEndpoint("https://user:hunter2@metadata.example", "must carry no user name or password"),
+                () -> assertRefusesEndpoint("http://hunter2@169.254.169.254", "must carry no user name or password"),
+                () -> assertRefusesEndpoint("https:hunter2", "must be an absolute http or https URI"));
+    }
+
+    private static void assertRefusesEndpoint(String endpoint, String reason) {
+        TestEnvironment environment = TestEnvironment.empty().with("AWS_EC2_METADATA_SERVICE_ENDPOINT", endpoint);
+
+        AwsCredentialsException failure = assertThrows(AwsCredentialsException.class,
+                () -> new InstanceMetadataCredentialsProvider(environment).resolve(new DirectHttpTransport()));
+
+        assertThat(failure.getMessage(), containsString("AWS_EC2_METADATA_SERVICE_ENDPOINT"));
+        assertThat(failure.getMessage(), containsString(reason));
+        assertThat(StackTraces.render(failure), not(containsString("hunter2")));
     }
 
     @Test

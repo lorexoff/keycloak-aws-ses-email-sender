@@ -26,8 +26,13 @@ public final class ServiceText {
     /** Unicode's line and paragraph separators too: log viewers break lines on them. */
     private static final Pattern CONTROL_CHARACTERS = Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}]+");
 
-    /** The part of an address that a cut can leave at the end, where redaction no longer recognises it. */
-    private static final Pattern CUT_ADDRESS = Pattern.compile("[A-Za-z0-9._%+@-]+$");
+    /**
+     * The part of an address that a cut can leave at the end, where redaction no longer recognises it. The
+     * second half is a quoted string, closed or not. A quote near the cut can also be an ordinary one, so the
+     * length of a local part (64) bounds how much text is lost to it.
+     */
+    private static final Pattern CUT_ADDRESS = Pattern.compile("(?s)[@" + EmailAddresses.LOCAL_PART_CHARACTERS + "]*"
+            + "(?:\"(?:[^\"\\\\]|\\\\.){0,64}+(?:\\\\?|\"[@" + EmailAddresses.LOCAL_PART_CHARACTERS + "]*))?\\z");
 
     private ServiceText() {
     }

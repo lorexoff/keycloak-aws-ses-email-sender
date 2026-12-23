@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.lorexoff.keycloak.email.core.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.Secret;
 import io.github.lorexoff.keycloak.email.core.TransportRequest;
 import io.github.lorexoff.keycloak.email.core.TransportResponse;
 import org.keycloak.util.JsonSerialization;
@@ -148,8 +149,8 @@ public final class ContainerCredentialsProvider implements AwsCredentialsProvide
             return new URI(value);
         } catch (URISyntaxException e) {
             // The variable name, not its value: a full URI is operator-supplied and may carry
-            // anything in its query string.
-            throw new AwsCredentialsException(variable + " is not a valid URI", e);
+            // anything in its query string. The exception quotes the value too, so only its reason is kept.
+            throw new AwsCredentialsException(variable + " is not a valid URI: " + e.getReason());
         }
     }
 
@@ -171,6 +172,10 @@ public final class ContainerCredentialsProvider implements AwsCredentialsProvide
         String host = uri.getHost();
         if (scheme == null || host == null) {
             throw new AwsCredentialsException(FULL_URI_VARIABLE + " must be an absolute http or https URI");
+        }
+        if (uri.getRawUserInfo() != null) {
+            // It would not be used: the authorization token has a variable of its own.
+            throw new AwsCredentialsException(FULL_URI_VARIABLE + " must carry no user name or password");
         }
         if ("https".equalsIgnoreCase(scheme)) {
             return uri;
@@ -200,24 +205,31 @@ public final class ContainerCredentialsProvider implements AwsCredentialsProvide
      * The file form takes precedence, as in the AWS SDKs: EKS Pod Identity rotates the token on disk,
      * so a copy captured in the environment at startup must never win over the file the agent keeps
      * current.
+     * <p>
+     * Both forms are checked here, because the HTTP client quotes a header value that it refuses.
      */
     private String authorizationToken() throws AwsCredentialsException {
         String file = environment.value(AUTHORIZATION_TOKEN_FILE_VARIABLE);
         if (file == null) {
-            return environment.value(AUTHORIZATION_TOKEN_VARIABLE);
+            String token = environment.value(AUTHORIZATION_TOKEN_VARIABLE);
+            return token == null ? null : headerValue(token, AUTHORIZATION_TOKEN_VARIABLE);
         }
         String token;
         try {
-            // Trimmed: the file ends with a newline the agent never meant as part of the value, and a
-            // header carrying CR or LF is at best rejected by the client, at worst a splitting vector.
-            token = Files.readString(Paths.get(file), StandardCharsets.UTF_8).trim();
+            token = Files.readString(Paths.get(file), StandardCharsets.UTF_8);
         } catch (IOException | InvalidPathException e) {
             throw new AwsCredentialsException(AUTHORIZATION_TOKEN_FILE_VARIABLE + " (" + file + ") cannot be read", e);
         }
-        if (token.isEmpty()) {
-            throw new AwsCredentialsException(AUTHORIZATION_TOKEN_FILE_VARIABLE + " (" + file + ") is empty");
+        return headerValue(token, AUTHORIZATION_TOKEN_FILE_VARIABLE + " (" + file + ")");
+    }
+
+    /** Trimmed, because the file ends with a newline the agent never meant as part of the value. */
+    private static String headerValue(String token, String source) throws AwsCredentialsException {
+        try {
+            return new Secret(token).value();
+        } catch (IllegalArgumentException e) {
+            throw new AwsCredentialsException(source + " " + e.getMessage());
         }
-        return token;
     }
 
     private static AwsCredentials parse(TransportResponse response, String host) throws AwsCredentialsException {

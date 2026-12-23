@@ -84,7 +84,14 @@ public final class DirectHttpTransport implements HttpTransport {
         HttpRequest.Builder builder = HttpRequest.newBuilder(request.uri())
                 .timeout(Duration.ofMillis(request.readTimeoutMillis()))
                 .method(request.method(), bodyOf(request));
-        request.headers().forEach(builder::header);
+        for (Map.Entry<String, String> header : request.headers().entrySet()) {
+            try {
+                builder.header(header.getKey(), header.getValue());
+            } catch (IllegalArgumentException e) {
+                // Without the cause: it quotes the value, and the headers sent from here are credentials.
+                throw new IOException("The HTTP client refused the " + header.getKey() + " header");
+            }
+        }
 
         // Sent asynchronously and waited on with a deadline, because none of the JDK's body
         // handlers is bounded by HttpRequest#timeout: that timeout covers the headers, and a peer

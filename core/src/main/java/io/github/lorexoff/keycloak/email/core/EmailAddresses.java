@@ -25,9 +25,19 @@ import org.keycloak.utils.EmailValidationUtil;
 /** Decides which addresses may be sent to a service, and keeps addresses out of the text that is logged. */
 public final class EmailAddresses {
 
-    /** The first alternative is a local part with a quoted string, which can contain another address. */
+    /**
+     * What Keycloak's validation accepts in a local part without quotes, of ASCII, for use in a character class.
+     */
+    static final String LOCAL_PART_CHARACTERS = "A-Za-z0-9!#$%&'*+/=?^_`{|}~.-";
+
+    /**
+     * The first alternative is a local part with a quoted string, which can contain another address. Neither
+     * starts with an apostrophe: before an address it is nearly always an opening quote, and it reveals nothing.
+     */
     private static final Pattern ADDRESS = Pattern.compile(
-            "(?:(?:[A-Za-z0-9._%+-]*\\.)?\"(?:[^\"\\\\]|\\\\.)*+\"(?:\\.[A-Za-z0-9._%+-]+)?|[A-Za-z0-9._%+-]+)"
+            "(?:(?:(?!')[" + LOCAL_PART_CHARACTERS + "]*\\.)?\"(?:[^\"\\\\]|\\\\.)*+\""
+                    + "(?:\\.[" + LOCAL_PART_CHARACTERS + "]+)?"
+                    + "|(?!')[" + LOCAL_PART_CHARACTERS + "]+)"
                     + "@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
 
     private EmailAddresses() {
@@ -89,6 +99,9 @@ public final class EmailAddresses {
      * administrator exactly what to fix — but it names the recipient, and this message does not stay
      * in the administrator's browser: the callers of the email SPI log the whole exception, so
      * without this the address ends up in the server log for every failed send.
+     * <p>
+     * It removes too much rather than too little: the path of a URL right before the address can belong to
+     * it, and goes too. An opening apostrophe stays, so an address in single quotes keeps both of them.
      */
     public static String redact(String message) {
         return ADDRESS.matcher(message).replaceAll("<address redacted>");

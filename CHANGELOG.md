@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format follows
 - Email addresses with a quoted local part, such as `"a,b"@example.com`, are refused. The quotes can hide a second
   address, and software that ignores them could send a password reset there. This applies to recipients and to the
   realm's From, Reply-To and envelope-from addresses.
+- `aws-ses`: exceptions no longer carry credentials or configured URLs into the server log. An invalid
+  `AWS_CONTAINER_AUTHORIZATION_TOKEN` was logged in full, and so were malformed container and EC2 metadata endpoint URLs.
+  Those URLs are now also refused when they contain a user name or a password.
+- Error text from a service no longer keeps part of an address with an apostrophe or another unusual character, such as
+  the `o'` of `o'brien@example.com`.
 
 ### Added
 
