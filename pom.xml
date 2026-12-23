@@ -32,6 +32,7 @@
         <module>resend</module>
         <module>sendgrid</module>
         <module>mailgun</module>
+        <module>postmark</module>
         <module>integration-tests</module>
     </modules>
 
