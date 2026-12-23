@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 - A Mailgun sender, `keycloak-email-sender-mailgun` (provider id `mailgun`), which sends the raw message through the
   `messages.mime` API with tracking switched off.
 - Postmark email sender, provider id `postmark`: see [docs/providers/postmark.md](docs/providers/postmark.md).
+- `google-workspace` email sender: the Gmail API, as a Google Workspace user, without a stored secret on GKE.
 
 ### Changed
 

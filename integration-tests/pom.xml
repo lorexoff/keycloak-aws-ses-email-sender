@@ -66,6 +66,12 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>io.github.lorexoff</groupId>
+            <artifactId>keycloak-email-sender-google-workspace</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
 
         <dependency>
             <groupId>org.keycloak.testframework</groupId>
