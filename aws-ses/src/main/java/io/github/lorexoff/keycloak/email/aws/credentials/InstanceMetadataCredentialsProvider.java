@@ -130,6 +130,10 @@ public final class InstanceMetadataCredentialsProvider implements AwsCredentials
         if (endpoint.getScheme() == null || endpoint.getHost() == null) {
             throw new AwsCredentialsException(ENDPOINT_ENV + " must be an absolute http or https URI");
         }
+        if (endpoint.getRawUserInfo() != null) {
+            // It would not be used, and later errors name the URL.
+            throw new AwsCredentialsException(ENDPOINT_ENV + " must carry no user name or password");
+        }
         if (!isAllowedEndpoint(endpoint)) {
             throw new AwsCredentialsException(ENDPOINT_ENV + " points at " + endpoint.getHost() + ", which is neither the"
                     + " EC2 instance metadata service nor a loopback address. Over plain HTTP only " + METADATA_IPV4

@@ -302,7 +302,8 @@ class InstanceMetadataCredentialsProviderTest {
     void namesTheVariableWithoutQuotingAnEndpointItRefuses() {
         assertAll(
                 () -> assertRefusesEndpoint("https://user:hunter2@meta data.example", "is not a valid URI"),
-                () -> assertRefusesEndpoint("http://user:hunter2@metadata.example", "metadata.example"),
+                () -> assertRefusesEndpoint("https://user:hunter2@metadata.example", "must carry no user name or password"),
+                () -> assertRefusesEndpoint("http://hunter2@169.254.169.254", "must carry no user name or password"),
                 () -> assertRefusesEndpoint("https:hunter2", "must be an absolute http or https URI"));
     }
 

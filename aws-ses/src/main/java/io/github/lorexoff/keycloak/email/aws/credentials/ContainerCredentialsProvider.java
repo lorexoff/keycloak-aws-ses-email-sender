@@ -173,6 +173,10 @@ public final class ContainerCredentialsProvider implements AwsCredentialsProvide
         if (scheme == null || host == null) {
             throw new AwsCredentialsException(FULL_URI_VARIABLE + " must be an absolute http or https URI");
         }
+        if (uri.getRawUserInfo() != null) {
+            // It would not be used: the authorization token has a variable of its own.
+            throw new AwsCredentialsException(FULL_URI_VARIABLE + " must carry no user name or password");
+        }
         if ("https".equalsIgnoreCase(scheme)) {
             return uri;
         }

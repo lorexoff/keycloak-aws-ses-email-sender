@@ -186,6 +186,17 @@ class ContainerCredentialsProviderTest {
         assertThat(transport.requestCount(), is(0));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"https://user:hunter2@pod-identity.example.com/creds", "http://hunter2@169.254.170.23/creds"})
+    void refusesAFullUriWithUserInfoWithoutQuotingIt(String uri) {
+        AwsCredentialsException failure = assertThrows(AwsCredentialsException.class,
+                () -> new ContainerCredentialsProvider(withFullUri(uri)).resolve(transport.respondWith(200, CREDENTIALS_JSON)));
+
+        assertThat(failure.getMessage(), is(FULL_URI_VARIABLE + " must carry no user name or password"));
+        assertThat(StackTraces.render(failure), not(containsString("hunter2")));
+        assertThat(transport.requestCount(), is(0));
+    }
+
     /** The real transport, because it is the JDK client that refuses the header and quotes its value. */
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r\nX-Injected: ", "\u0000", "\u007f", "è"})
