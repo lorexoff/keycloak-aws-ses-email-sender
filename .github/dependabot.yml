@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # Keycloak releases arrive here as a keycloak.version bump: this is how the extension tracks them.
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      keycloak:
+        patterns: ['org.keycloak*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

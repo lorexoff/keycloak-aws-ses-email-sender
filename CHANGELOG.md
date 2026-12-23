@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [1.0.1] - 2026-12-21
+
+### Security
+
+- Internationalised email domains are refused instead of being converted to punycode. Java's conversion
+  (IDNA2003) maps some domains onto different ones (`straße.de` becomes `strasse.de`), so a password reset could
+  reach a different domain. This is the same flaw as Keycloak's CVE-2026-133227. Configure such addresses with
+  their ASCII-compatible form (`xn--…`).
+
+### Changed
+
+- Built and tested against Keycloak 26.8.3.
+
+## [1.0.0] - 2026-12-04
+
+### Added
+
+- First release: an `aws-ses` email sender for Keycloak 26.8.2 that sends realm email through the Amazon SES v2
+  API, signed with SigV4, using the standard AWS credential chain (environment, system properties, profile, web
+  identity, ECS and EKS Pod Identity container credentials, EC2 IMDSv2).
+
+[Unreleased]: https://github.com/lorexoff/keycloak-aws-ses-email-sender/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/lorexoff/keycloak-aws-ses-email-sender/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/lorexoff/keycloak-aws-ses-email-sender/releases/tag/v1.0.0
