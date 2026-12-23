@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Map;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 import jakarta.mail.Address;
 import jakarta.mail.Message;
@@ -52,6 +53,10 @@ import static org.keycloak.utils.StringUtil.isNotBlank;
  * change the transport and nothing a recipient can see.
  */
 public final class ComposedMessage {
+
+    /** The display names that need no quotes: words of letters, digits and harmless punctuation. */
+    private static final Pattern PLAIN_NAME =
+            Pattern.compile("[\\p{L}\\p{M}\\p{N}_'&+-]+( [\\p{L}\\p{M}\\p{N}_'&+-]+)*");
 
     private final InternetAddress from;
     private final InternetAddress replyTo;
@@ -90,9 +95,23 @@ public final class ComposedMessage {
         return from.getAddress();
     }
 
-    /** The sender's display name, unencoded, or {@code null} when the realm sets none. */
+    /**
+     * The sender's display name, unencoded and on one line, or {@code null} when the realm sets none.
+     * <p>
+     * The MIME header needs no such cleaning, because its folding keeps a line break inside the header. A
+     * service that builds its own header from this name may not be as careful.
+     */
     public String fromDisplayName() {
-        return from.getPersonal();
+        return displayName(from);
+    }
+
+    /**
+     * The sender as {@code Name <address>}, for a service that takes both in one string of a JSON body. The
+     * name is quoted as RFC 5322 requires but not RFC 2047-encoded: the JSON is already UTF-8, and an encoded
+     * word could reach the recipient as text.
+     */
+    public String fromMailbox() {
+        return mailbox(from);
     }
 
     /** The single envelope recipient, identical to the {@code To} header. */
@@ -105,9 +124,30 @@ public final class ComposedMessage {
         return replyTo.getAddress();
     }
 
-    /** The display name that goes with {@link #replyToAddress()}, unencoded, or {@code null} when there is none. */
+    /** The display name that goes with {@link #replyToAddress()}, as {@link #fromDisplayName()} renders it. */
     public String replyToDisplayName() {
-        return replyTo.getPersonal();
+        return displayName(replyTo);
+    }
+
+    /** The reply address in the form of {@link #fromMailbox()}. */
+    public String replyToMailbox() {
+        return mailbox(replyTo);
+    }
+
+    private static String displayName(InternetAddress address) {
+        String name = address.getPersonal();
+        String clean = name == null ? "" : ServiceText.withoutControlCharacters(name).strip();
+        return clean.isEmpty() ? null : clean;
+    }
+
+    private static String mailbox(InternetAddress address) {
+        String name = displayName(address);
+        if (name == null) {
+            return address.getAddress();
+        }
+        String phrase = PLAIN_NAME.matcher(name).matches() ? name
+                : '"' + name.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+        return phrase + " <" + address.getAddress() + ">";
     }
 
     /**
