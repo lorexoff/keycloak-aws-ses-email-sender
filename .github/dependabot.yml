@@ -8,6 +8,9 @@ updates:
     groups:
       keycloak:
         patterns: ['org.keycloak*']
+      # Grouped so that plugin updates cannot fill the open pull request limit and hold back a Keycloak release.
+      maven-plugins:
+        patterns: ['org.apache.maven.plugins*', 'org.codehaus.mojo*']
   - package-ecosystem: github-actions
     directory: /
     schedule:

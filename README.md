@@ -229,7 +229,7 @@ mvn verify
 ```
 
 `mvn test` runs the unit tests. `mvn verify` also runs the integration test, which starts a real
-Keycloak 26.8.3 distribution with this provider deployed (Keycloak test framework) and checks the signed
+Keycloak 26.8.4 distribution with this provider deployed (Keycloak test framework) and checks the signed
 request that reaches a stub of the SES API. It needs JDK 21 and network access to Maven Central. No AWS
 account is involved.
 
