@@ -172,7 +172,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
-                <version>3.4.2</version>
+                <version>3.5.1</version>
             </plugin>
             <!-- The integration test lives in src/it/java and is compiled with the unit tests, but only
                  failsafe (mvn verify) runs it: it boots a real Keycloak distribution. -->
