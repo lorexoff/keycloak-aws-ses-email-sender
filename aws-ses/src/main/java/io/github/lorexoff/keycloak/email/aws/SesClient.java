@@ -27,6 +27,11 @@ import org.keycloak.email.EmailException;
 import io.github.lorexoff.keycloak.email.aws.credentials.AwsCredentials;
 import io.github.lorexoff.keycloak.email.aws.credentials.AwsCredentialsException;
 import io.github.lorexoff.keycloak.email.aws.credentials.AwsCredentialsProviderChain;
+import io.github.lorexoff.keycloak.email.core.ComposedMessage;
+import io.github.lorexoff.keycloak.email.core.DirectHttpTransport;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.TransportRequest;
+import io.github.lorexoff.keycloak.email.core.TransportResponse;
 import org.keycloak.util.JsonSerialization;
 
 import com.fasterxml.jackson.databind.JsonNode;

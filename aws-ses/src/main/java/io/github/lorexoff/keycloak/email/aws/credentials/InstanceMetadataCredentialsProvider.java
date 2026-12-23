@@ -25,9 +25,9 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
 
-import io.github.lorexoff.keycloak.email.aws.TransportRequest;
-import io.github.lorexoff.keycloak.email.aws.TransportResponse;
-import io.github.lorexoff.keycloak.email.aws.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.TransportRequest;
+import io.github.lorexoff.keycloak.email.core.TransportResponse;
 import org.keycloak.util.JsonSerialization;
 
 import com.fasterxml.jackson.databind.JsonNode;

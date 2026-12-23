@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.StringJoiner;
 
-import io.github.lorexoff.keycloak.email.aws.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
 
 import org.jboss.logging.Logger;
 

@@ -25,6 +25,7 @@ import org.keycloak.email.EmailSenderProvider;
 import org.keycloak.email.EmailSenderProviderFactory;
 import io.github.lorexoff.keycloak.email.aws.credentials.AwsCredentialsProviderChain;
 import io.github.lorexoff.keycloak.email.aws.credentials.AwsEnvironment;
+import io.github.lorexoff.keycloak.email.core.KeycloakHttpTransport;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.KeycloakSessionFactory;
 import org.keycloak.provider.ProviderConfigProperty;

@@ -20,6 +20,11 @@ import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import io.github.lorexoff.keycloak.email.core.ComposedMessage;
+import io.github.lorexoff.keycloak.email.core.EmailAddresses;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.RealmTimeouts;
+
 import org.keycloak.email.EmailException;
 import org.keycloak.email.EmailSenderProvider;
 import org.keycloak.models.UserModel;

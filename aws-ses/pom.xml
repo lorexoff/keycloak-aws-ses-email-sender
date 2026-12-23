@@ -29,56 +29,28 @@
     <name>Keycloak Amazon SES email sender</name>
     <description>Keycloak email sender provider that sends through the Amazon SES v2 API with SigV4 and the AWS credential chain.</description>
 
+    <properties>
+        <core.relocation>io.github.lorexoff.keycloak.email.aws.internal.core</core.relocation>
+    </properties>
+
     <dependencies>
         <dependency>
-            <groupId>org.keycloak.testframework</groupId>
-            <artifactId>keycloak-test-framework-core</artifactId>
-            <version>${keycloak.version}</version>
-            <scope>test</scope>
+            <groupId>io.github.lorexoff</groupId>
+            <artifactId>keycloak-email-sender-core</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.keycloak.testframework</groupId>
-            <artifactId>keycloak-test-framework-remote</artifactId>
-            <version>${keycloak.version}</version>
+            <groupId>io.github.lorexoff</groupId>
+            <artifactId>keycloak-email-sender-core</artifactId>
+            <type>test-jar</type>
             <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
         <plugins>
-            <!-- The integration test lives in src/it/java and is compiled with the unit tests, but only
-                 failsafe (mvn verify) runs it: it boots a real Keycloak distribution. -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <version>3.9.0</version>
-                <executions>
-                    <execution>
-                        <id>add-it-sources</id>
-                        <phase>generate-test-sources</phase>
-                        <goals>
-                            <goal>add-test-source</goal>
-                        </goals>
-                        <configuration>
-                            <sources>
-                                <source>src/it/java</source>
-                            </sources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.7.0</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>integration-test</goal>
-                            <goal>verify</goal>
-                        </goals>
-                    </execution>
-                </executions>
+                <artifactId>maven-shade-plugin</artifactId>
             </plugin>
         </plugins>
     </build>

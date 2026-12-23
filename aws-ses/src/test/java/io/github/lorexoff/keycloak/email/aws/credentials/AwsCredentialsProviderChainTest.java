@@ -21,9 +21,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
-import io.github.lorexoff.keycloak.email.aws.HttpTransport;
-import io.github.lorexoff.keycloak.email.aws.FakeTransport;
 import io.github.lorexoff.keycloak.email.aws.TestEnvironment;
+import io.github.lorexoff.keycloak.email.core.FakeTransport;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
 
 import org.junit.jupiter.api.Test;
 

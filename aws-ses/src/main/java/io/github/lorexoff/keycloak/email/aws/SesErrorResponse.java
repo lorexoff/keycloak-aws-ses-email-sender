@@ -18,6 +18,9 @@ package io.github.lorexoff.keycloak.email.aws;
 
 import java.io.IOException;
 
+import io.github.lorexoff.keycloak.email.core.EmailAddresses;
+import io.github.lorexoff.keycloak.email.core.TransportResponse;
+
 import org.keycloak.util.JsonSerialization;
 
 import com.fasterxml.jackson.databind.JsonNode;

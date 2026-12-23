@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import io.github.lorexoff.keycloak.email.aws.credentials.AwsCredentials;
+import io.github.lorexoff.keycloak.email.core.TransportRequest;
 
 import org.junit.jupiter.api.Test;
 

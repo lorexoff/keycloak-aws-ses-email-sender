@@ -16,7 +16,7 @@
 
 package io.github.lorexoff.keycloak.email.aws.credentials;
 
-import io.github.lorexoff.keycloak.email.aws.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
 
 /**
  * One source of AWS credentials — an environment variable pair, a role attached to the compute the

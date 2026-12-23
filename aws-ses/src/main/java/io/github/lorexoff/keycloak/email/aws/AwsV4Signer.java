@@ -37,6 +37,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import io.github.lorexoff.keycloak.email.aws.credentials.AwsCredentials;
+import io.github.lorexoff.keycloak.email.core.TransportRequest;
 
 /**
  * AWS Signature Version 4 (the {@code AWS4-HMAC-SHA256} scheme) for JSON/REST services.

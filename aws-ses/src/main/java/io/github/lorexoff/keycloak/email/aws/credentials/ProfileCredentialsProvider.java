@@ -25,7 +25,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-import io.github.lorexoff.keycloak.email.aws.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
 
 import org.jboss.logging.Logger;
 

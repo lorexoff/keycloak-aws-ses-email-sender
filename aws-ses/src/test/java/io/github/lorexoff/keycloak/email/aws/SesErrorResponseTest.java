@@ -19,6 +19,8 @@ package io.github.lorexoff.keycloak.email.aws;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import io.github.lorexoff.keycloak.email.core.TransportResponse;
+
 import org.junit.jupiter.api.Test;
 
 import static org.hamcrest.MatcherAssert.assertThat;

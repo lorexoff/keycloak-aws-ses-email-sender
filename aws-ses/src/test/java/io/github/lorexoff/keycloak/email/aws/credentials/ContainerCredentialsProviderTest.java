@@ -21,8 +21,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 
-import io.github.lorexoff.keycloak.email.aws.FakeTransport;
 import io.github.lorexoff.keycloak.email.aws.TestEnvironment;
+import io.github.lorexoff.keycloak.email.core.FakeTransport;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

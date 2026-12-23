@@ -33,10 +33,10 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
-import io.github.lorexoff.keycloak.email.aws.TransportRequest;
-import io.github.lorexoff.keycloak.email.aws.TransportResponse;
-import io.github.lorexoff.keycloak.email.aws.HttpTransport;
 import io.github.lorexoff.keycloak.email.aws.AwsRegion;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.TransportRequest;
+import io.github.lorexoff.keycloak.email.core.TransportResponse;
 
 import org.jboss.logging.Logger;
 import org.w3c.dom.Document;

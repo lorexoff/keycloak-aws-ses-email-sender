@@ -16,7 +16,7 @@
 
 package io.github.lorexoff.keycloak.email.aws.credentials;
 
-import io.github.lorexoff.keycloak.email.aws.HttpTransport;
+import io.github.lorexoff.keycloak.email.core.HttpTransport;
 
 /**
  * Credentials from the JVM system properties {@code aws.accessKeyId}, {@code aws.secretAccessKey}
