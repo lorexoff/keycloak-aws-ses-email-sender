@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A `resend` email sender (`keycloak-email-sender-resend-<version>.jar`) that sends realm email through the Resend
+  API.
+
 ### Changed
 
 - The project is now `keycloak-email-senders`, and the jar is `keycloak-email-sender-aws-ses-<version>.jar`. **When you
