@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Built and tested against Keycloak 26.8.4.
+
 ## [1.0.1] - 2026-12-21
 
 ### Security
