@@ -29,11 +29,10 @@ import io.github.lorexoff.keycloak.email.aws.credentials.AwsEnvironment;
  * environment variable as a fallback, so a server already configured the way every other AWS tool on
  * the box is configured needs no Keycloak-specific settings at all.
  * <p>
- * What is deliberately <em>not</em> here is credentials. There is no {@code access-key} option: the
- * secret would then live in Keycloak's configuration, where {@code kc.sh show-config} prints
- * unregistered SPI options unmasked. Credentials come from the standard AWS chain — an IAM role
- * where one exists, {@code AWS_ACCESS_KEY_ID}/{@code AWS_SECRET_ACCESS_KEY} in the process
- * environment where it does not.
+ * What is deliberately <em>not</em> here is credentials. There is no {@code access-key} option: a
+ * long-lived AWS key does not belong in Keycloak's configuration, and the standard AWS chain already
+ * covers every way to supply one — an IAM role where one exists,
+ * {@code AWS_ACCESS_KEY_ID}/{@code AWS_SECRET_ACCESS_KEY} in the process environment where it does not.
  * <p>
  * Per-realm settings are not here either. The email sender is resolved once for the whole server, so
  * a per-realm region or endpoint would be a setting Keycloak has no way to honour. The realm keeps
